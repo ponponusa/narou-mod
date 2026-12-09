@@ -139,7 +139,7 @@ CI runs on pull requests to `develop`, `release`, and `draft` and on pushes to `
 
 ## Git, Branches, and Releases
 
-- Use Git author and committer `ponpon.USA <init0531.usa@gmail.com>`; do not introduce another identity. Older merges made through the GitHub web UI carry other identities; do not rewrite history to change them.
+- Use Git author and committer `ponpon.USA <ponpon.rabby@gmail.com>`; do not introduce another identity. Commits before December 2026 use the earlier address `init0531.usa@gmail.com`, and older merges made through the GitHub web UI carry other identities; do not rewrite history to change them.
 - Use imperative English commit subjects and reference related issues as `#123` when applicable. Topic branches use `feature/<topic>`, `fix/<topic>`, or `chore/<topic>` and merge into `develop` through pull requests.
 - Normal feature/fix work targets `develop`. Release promotion is `develop` to `release`; `draft` is used for staging validation. GitHub's default branch is `release`, so tools that assume the default branch (Claude Code's git context, `gh pr create` without `--base`) pick the wrong target; open topic-branch pull requests with `--base develop`.
 - Pushes to `release` or `draft` build platform gems and can create/update GitHub Releases. Do not push or merge to those branches without an explicit release request.
