@@ -27,7 +27,7 @@ module Narou
     "logging.format-filename" => "%%ORIG%%\n※要サーバ再起動",
     "logging.format-timestamp" => "%%ORIG%%\n※要サーバ再起動",
     "auto-add-tags" => "小説サイトから取得したタグを自動的に小説データに追加する",
-    "convert.add-dc-subject-to-epub" => "EPUB変換時にstandard.opfファイルにdc:subject要素を追加する。\n" \
+    "convert.add-dc-subject-to-epub" => "EPUB変換時にOPFファイルにdc:subject要素を追加する。\n" \
                                         "小説のタグ情報がdc:subjectとして埋め込まれ、\n" \
                                         "電子書籍リーダーでの検索やカテゴリ分類に活用できます。\n除外するタグは下の設定で指定できます",
     "convert.dc-subject-exclude-tags" => "dc:subjectに埋め込まないタグをカンマ区切りで指定します。\n" \
