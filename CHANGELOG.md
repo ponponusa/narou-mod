@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 🐛 バグ修正
+
+- **EPUB 変換時に「standard.opfファイルが見つかりませんでした」となり、タグ（dc:subject）が埋め込まれない不具合を修正** (#145)
+  - OPF ファイルを `standard.opf` という名前で探していたため、`package.opf` などの別名で出力する AozoraEpub3 では失敗していました。EPUB 内の `META-INF/container.xml` が指す OPF ファイルを使うようにしました。
+
 ### 🔧 メンテナンス
 
 - **バックエンドの依存 gem を更新**

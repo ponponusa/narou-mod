@@ -146,7 +146,10 @@ class NovelConverter
     end
 
     #
-    # EPUBファイルのstandard.opfにdc:subjectを追加する
+    # EPUBファイルのOPF（パッケージ文書）にdc:subjectを追加する
+    #
+    # OPFのファイル名はAozoraEpub3のバージョンによって異なる（standard.opf、package.opf など）ため、
+    # META-INF/container.xml の rootfile が指すパスを使う
     #
     def add_dc_subject_to_epub(epub_path, subjects, stream_io: $stdout2)
       return :success if subjects.nil? || subjects.empty?
@@ -167,12 +170,13 @@ class NovelConverter
           end
         end
 
-        # standard.opf 書き換え
-        opf_name, opf_body = entries.find { |name, _| name.end_with?("standard.opf") }
+        # OPF 書き換え
+        opf_name = find_opf_entry_name(entries)
         unless opf_name
-          stream_io.error "standard.opfファイルが見つかりませんでした"
+          stream_io.error "EPUB内にOPFファイルが見つかりませんでした"
           return :error
         end
+        opf_body = entries[opf_name]
 
         content = opf_body.dup
         content.gsub!(%r{<dc:subject>.*?</dc:subject>\s*\n?\s*}m, "")
@@ -216,6 +220,18 @@ class NovelConverter
         stream_io.error "dc:subject追加中にエラーが発生しました: #{e.class} - #{e.message}"
         :error
       end
+    end
+
+    #
+    # EPUB内のOPFファイルのエントリ名を返す。見つからなければ nil
+    #
+    def find_opf_entry_name(entries)
+      container = entries["META-INF/container.xml"]
+      if container
+        full_path = container.dup.force_encoding(Encoding::UTF_8)[/<rootfile\b[^>]*\bfull-path\s*=\s*["']([^"']+)["']/, 1]
+        return full_path if full_path && entries.key?(full_path)
+      end
+      entries.keys.find { |name| name.end_with?(".opf") }
     end
 
     #
