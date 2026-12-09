@@ -36,7 +36,7 @@ module EpubBuilder
     def convert(text)
       converted = @converter.convert(text, "textfile")
       unknown = []
-      converted = Aozora.to_ir(converted) { |chuki| unknown << chuki }
+      converted = IR.seal_ruby(Aozora.to_ir(converted) { |chuki| unknown << chuki })
       title, author, body = converted.split("\n", 3)
       Result.new(
         # 表題・著者名はメタデータにも使うので目印を文字に直す

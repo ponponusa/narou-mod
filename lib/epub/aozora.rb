@@ -56,8 +56,8 @@ module EpubBuilder
         case kind
         when :indent then "［＃#{to_zenkaku(IR.decode_int(arg))}字下げ］"
         when :ruby
-          base, rt = arg.split(IR::SEP, 2)
-          "｜#{base}《#{rt}》"
+          base, rt = IR.ruby_parts(arg)
+          "｜#{from_ir(base)}《#{from_ir(rt)}》"
         when :link then %(<a href="#{arg}">)
         when :illust then "［＃挿絵（#{arg}）入る］"
         else SIMPLE.fetch(kind)

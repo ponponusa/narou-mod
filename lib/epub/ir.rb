@@ -10,12 +10,16 @@
 #   目印 = OPEN + 種類(1文字) + 引数(任意) + CLOSE
 #
 # 引数は CLOSE を含まない文字列。ルビは「親文字 + SEP + ルビ」を引数に持つ。
+# 親文字とルビには縦中横などの目印が入りうるので、その OPEN・CLOSE・SEP は
+# 入れ子用の文字（NESTED）に置き換えて持ち、取り出すときに戻す。
 #
 module EpubBuilder
   module IR
     OPEN = "\u{E000}"
     CLOSE = "\u{E001}"
     SEP = "\u{E002}"
+    NESTED = { OPEN => "\u{E003}", CLOSE => "\u{E004}", SEP => "\u{E005}" }.freeze
+    UNNESTED = NESTED.invert.freeze
     PUA_PATTERN = /[\u{E000}-\u{F8FF}]/
 
     KINDS = {
@@ -76,7 +80,36 @@ module EpubBuilder
     end
 
     def ruby(base, rt)
-      tag(:ruby, "#{base}#{SEP}#{rt}")
+      tag(:ruby, "#{nest(base)}#{SEP}#{nest(rt)}")
+    end
+
+    # ルビの引数を [親文字, ルビ] に分け、入れ子の目印を戻す
+    def ruby_parts(arg)
+      arg.split(SEP, 2).map { |part| part.gsub(/[#{UNNESTED.keys.join}]/o, UNNESTED) }
+    end
+
+    def nest(text)
+      text.gsub(/[#{OPEN}#{CLOSE}#{SEP}]/o, NESTED)
+    end
+
+    # ルビの目印ができた後で引数の中に生まれた目印（Aozora.to_ir が注記から作るものなど）を
+    # 入れ子用の文字に置き換える。目印の対応を数えてルビの終わりを探す
+    def seal_ruby(text)
+      head = OPEN + KINDS[:ruby]
+      result = +""
+      pos = 0
+      while (start = text.index(head, pos))
+        depth = 0
+        finish = (start...text.length).find do |i|
+          depth += 1 if text[i] == OPEN
+          depth -= 1 if text[i] == CLOSE
+          depth.zero?
+        end
+        inner = text[(start + head.length)...finish]
+        result << text[pos...start] << head << inner.gsub(/[#{OPEN}#{CLOSE}]/o, NESTED) << CLOSE
+        pos = finish + 1
+      end
+      result << text[pos..]
     end
 
     def encode_int(int)

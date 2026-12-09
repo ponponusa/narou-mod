@@ -64,11 +64,37 @@ describe EpubBuilder::XhtmlWriter do
            "#{ir.tag(:strike)}う#{ir.tag(:strike_end)}\n#{ir.tag(:illust, '挿絵/1.jpg')}"
     pages, writer = write(body)
     doc = parse(pages.first.body)
-    expect(doc.at_css("span.dakuten").text).to eq "あ"
+    # 濁点は結合用の濁点（U+3099）を親の字の直後に付けて表す
+    expect(doc.at_css("span.dakuten").text).to eq "あ\u3099"
     expect(doc.at_css("span.i").text).to eq "い"
     expect(doc.at_css("span.strike").text).to eq "う"
     expect(doc.at_css("img.illust")["src"]).to eq "挿絵/1.jpg"
     expect(writer.warnings).to eq []
+  end
+
+  it "ルビの親文字とルビの中の装飾も書き出す" do
+    base = "なに#{ir.tag(:tcy)}!?#{ir.tag(:tcy_end)}"
+    rt = "よ#{ir.tag(:dakuten)}み#{ir.tag(:dakuten_end)}"
+    pages, writer = write("#{ir.ruby(base, rt)}だ")
+    html = pages.first.body
+    parse(html)
+    expect(html).to eq %(<p><ruby>なに<span class="tcy">!?</span><rt>よ<span class="dakuten">み&#x3099;</span></rt></ruby>だ</p>)
+    expect(writer.warnings).to eq []
+  end
+
+  [
+    ["前書き", :introduction, ir.tag(:page_break_auto)],
+    ["後書き", :postscript, ir.tag(:page_break)],
+  ].each do |label, block, page_break|
+    it "#{label}の途中の改ページでは、ページごとに #{label}の div を閉じて開き直す" do
+      body = ["本文", ir.tag(block), page_break, "一行目", page_break, "", "二行目", page_break,
+              ir.tag(:"#{block}_end"), "続き"].join("\n")
+      pages, = write(body)
+      docs = pages.map { |page| parse(page.body) }
+      klass = block.to_s
+      expect(docs.map { |doc| doc.css("div.#{klass} p").map(&:text) }).to eq [[], ["一行目"], ["二行目"], []]
+      expect(docs.map { |doc| doc.xpath("/body/p").map(&:text) }).to eq [["本文"], [], [], ["続き"]]
+    end
   end
 
   it "改ページでファイルを分け、中見出しを目次に載せる" do

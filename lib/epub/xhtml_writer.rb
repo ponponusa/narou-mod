@@ -27,6 +27,7 @@ module EpubBuilder
     INLINE_CLOSE = { sesame: "</em>" }.freeze
     LITERAL = { vbar: "｜", ldaq: "《", rdaq: "》", kome: "※" }.freeze
     PAGE_BREAKS = %i(page_break page_break_auto).freeze
+    BLOCKS = %i(introduction postscript).freeze
     SAFE_URL = %r{\Ahttps?://}i
 
     attr_reader :warnings
@@ -52,19 +53,43 @@ module EpubBuilder
 
     def split_pages(body)
       pages = [[]]
+      # 各ページの先頭で開いている前書き・後書き（改ページは前書き・後書きの中にも入りうる）
+      open_at_start = [nil]
+      open_block = nil
       body.each_line(chomp: true) do |line|
         if page_break_line?(line)
-          pages << [] unless pages.last.empty?
+          next if pages.last.empty?
+
+          pages << []
+          open_at_start << open_block
         else
           pages.last << line
+          open_block = block_after(line, open_block)
         end
       end
-      # 改ページ直後と末尾の空行はページの余白になるだけなので捨てる
-      pages.each do |lines|
+      open_at_start << open_block
+      pages.each_with_index.filter_map do |lines, index|
+        # 改ページ直後と末尾の空行はページの余白になるだけなので捨てる
         lines.shift while lines.first&.strip&.empty?
         lines.pop while lines.last&.strip&.empty?
+        next if lines.empty?
+
+        # 前書き・後書きの途中で分かれたページは、ページの中で閉じて次のページで開き直す
+        lines.unshift(IR.tag(open_at_start[index])) if open_at_start[index]
+        lines.push(IR.tag(:"#{open_at_start[index + 1]}_end")) if open_at_start[index + 1]
+        lines
       end
-      pages.reject(&:empty?)
+    end
+
+    def block_after(line, open_block)
+      IR.replace_tokens(line) do |kind, _|
+        case kind
+        when *BLOCKS then open_block = kind
+        when :introduction_end, :postscript_end then open_block = nil
+        end
+        ""
+      end
+      open_block
     end
 
     def page_break_line?(line)
@@ -92,36 +117,12 @@ module EpubBuilder
         when :indent then indent = IR.decode_int(arg)
         when :midashi, :big_midashi then heading = true
         when :midashi_end, :big_midashi_end then nil
-        when :half_space then inner << %(<span class="half_em_space"></span>)
-        when :zws then inner << "&#8203;"
-        when :ruby
-          base, rt = arg.split(IR::SEP, 2)
-          inner << "<ruby>#{CGI.escapeHTML(base)}<rt>#{CGI.escapeHTML(rt.to_s)}</rt></ruby>"
-        when :link
-          if SAFE_URL.match?(arg)
-            inner << %(<a href="#{CGI.escapeHTML(arg)}">)
-            @open_inline << :link
-          end
-        when :link_end
-          inner << "</a>" if @open_inline.delete(:link)
-        when :illust
-          inner << %(<img class="illust" src="#{CGI.escapeHTML(arg)}" alt="" />)
-        when *LITERAL.keys then inner << LITERAL[kind]
-        when *PAGE_BREAKS then nil
-        else
-          if INLINE.key?(kind)
-            inner << INLINE[kind]
-            @open_inline << kind
-          elsif (opener = kind.to_s.delete_suffix("_end").to_sym) && INLINE.key?(opener)
-            inner << (INLINE_CLOSE[opener] || "</span>") if @open_inline.delete(opener)
-          else
-            @warnings << "未対応の目印: #{kind}"
-          end
+        else write_inline(kind, arg, inner)
         end
       end
 
       # 行をまたぐ装飾は行末で閉じる（次の行の先頭で開き直す）
-      closing = @open_inline.reverse.map { |kind| kind == :link ? "</a>" : (INLINE_CLOSE[kind] || "</span>") }.join
+      closing = close_inline
       @open_inline.delete(:link)
       # 空行は装飾の途中でも空行として出す
       content = inner.empty? ? "" : reopen + inner + closing
@@ -141,6 +142,57 @@ module EpubBuilder
           %(<p#{klass}>#{content}</p>)
         end
       block ? "#{block}\n#{element}" : element
+    end
+
+    # 行の中に置ける目印を書き出す（ルビの親文字・ルビの中身にも使う）
+    def write_inline(kind, arg, inner)
+      case kind
+      when :half_space then inner << %(<span class="half_em_space"></span>)
+      when :zws then inner << "&#8203;"
+      when :ruby
+        base, rt = IR.ruby_parts(arg)
+        inner << "<ruby>#{ruby_html(base)}<rt>#{ruby_html(rt)}</rt></ruby>"
+      when :link
+        if SAFE_URL.match?(arg)
+          inner << %(<a href="#{CGI.escapeHTML(arg)}">)
+          @open_inline << :link
+        end
+      when :link_end
+        inner << "</a>" if @open_inline.delete(:link)
+      when :illust
+        inner << %(<img class="illust" src="#{CGI.escapeHTML(arg)}" alt="" />)
+      # 濁点つきの字は結合用の濁点（U+3099）を親の字の直後に付けて表す（暫定。濁点フォントは未対応）
+      when :dakuten_end
+        inner << "&#x3099;</span>" if @open_inline.delete(:dakuten)
+      when *LITERAL.keys then inner << LITERAL[kind]
+      when *PAGE_BREAKS then nil
+      else
+        if INLINE.key?(kind)
+          inner << INLINE[kind]
+          @open_inline << kind
+        elsif (opener = kind.to_s.delete_suffix("_end").to_sym) && INLINE.key?(opener)
+          inner << (INLINE_CLOSE[opener] || "</span>") if @open_inline.delete(opener)
+        else
+          @warnings << "未対応の目印: #{kind}"
+        end
+      end
+    end
+
+    # ルビの親文字・ルビの中身。中で開いた装飾はその中で閉じる
+    def ruby_html(text)
+      outer = @open_inline
+      @open_inline = []
+      html = +""
+      tokenize(text).each do |type, kind, arg|
+        type == :text ? html << CGI.escapeHTML(kind) : write_inline(kind, arg, html)
+      end
+      html << close_inline
+    ensure
+      @open_inline = outer
+    end
+
+    def close_inline
+      @open_inline.reverse.map { |kind| kind == :link ? "</a>" : (INLINE_CLOSE[kind] || "</span>") }.join
     end
 
     def tokenize(line)
