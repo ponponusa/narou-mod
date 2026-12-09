@@ -6,7 +6,8 @@ permissions:
 
 on:
   pull_request:
-    branches: [ "develop", "release", "draft" ]
+    # 4.0.0-dev: 4.0.0 向けの改修（AozoraEpub3 を使わない EPUB 生成など）を積む統合ブランチ
+    branches: [ "develop", "release", "draft", "4.0.0-dev" ]
   push:
     branches: [ "release", "draft" ]
 
@@ -189,6 +190,73 @@ jobs:
 
       - name: Run RSpec
         run: bundle exec rspec --format progress
+
+  #
+  # 1c) EPUB 自作経路（lib/epub）の試作が作る EPUB を EPUBCheck で検証
+  #    - golden 20 ケースから EPUB を作り、W3C EPUBCheck（Java）でエラーがないことを確かめる
+  #    - 作った EPUB は実機確認用に artifact として残す
+  #
+  epubcheck:
+    if: github.event_name == 'pull_request'
+    name: epubcheck
+    runs-on: ubuntu-latest
+
+    env:
+      BUNDLE_JOBS: "1"
+      BUNDLE_RETRY: "3"
+      EPUBCHECK_VERSION: "5.4.0"
+      # https://github.com/w3c/epubcheck/releases/tag/v5.4.0 の配布物の SHA-256
+      EPUBCHECK_SHA256: "33350c61038e71dfb3d45a76aed04bf5481e6d5500cb780f6e98db8bbd15a28c"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Ruby (4.0)
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install EPUBCheck
+        run: |
+          zip="${RUNNER_TEMP}/epubcheck.zip"
+          curl -fsSL -o "$zip" \
+            "https://github.com/w3c/epubcheck/releases/download/v${EPUBCHECK_VERSION}/epubcheck-${EPUBCHECK_VERSION}.zip"
+          echo "${EPUBCHECK_SHA256}  ${zip}" | sha256sum --check
+          unzip -q "$zip" -d "${RUNNER_TEMP}"
+
+      - name: Build EPUBs from golden cases
+        run: |
+          mkdir -p "${RUNNER_TEMP}/epub"
+          EPUB_PROTOTYPE_OUT="${RUNNER_TEMP}/epub" bundle exec rspec spec/epub/builder_spec.rb --format progress
+
+      - name: Run EPUBCheck
+        run: |
+          jar=$(find "${RUNNER_TEMP}" -name epubcheck.jar -print -quit)
+          test -n "$jar"
+          status=0
+          for epub in "${RUNNER_TEMP}"/epub/*.epub; do
+            echo "::group::$(basename "$epub")"
+            java -jar "$jar" "$epub" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+      - name: Upload EPUBs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: epub-prototype
+          path: ${{ runner.temp }}/epub/*.epub
+          if-no-files-found: ignore
+          retention-days: 7
 
   #
   # 2) Linux/macOS 向け gem をビルド
