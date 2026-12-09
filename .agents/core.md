@@ -139,7 +139,7 @@ CI runs on pull requests to `develop`, `release`, `draft`, and `4.0.0-dev` and o
 
 ## Git, Branches, and Releases
 
-- Use Git author and committer `ponpon.USA <init0531.usa@gmail.com>`; do not introduce another identity. Older merges made through the GitHub web UI carry other identities; do not rewrite history to change them.
+- Use Git author and committer `ponpon.USA <ponpon.rabby@gmail.com>`; do not introduce another identity. Commits before December 2026 use the earlier address `init0531.usa@gmail.com`, and older merges made through the GitHub web UI carry other identities; do not rewrite history to change them.
 - Use imperative English commit subjects and reference related issues as `#123` when applicable. Topic branches use `feature/<topic>`, `fix/<topic>`, or `chore/<topic>` and merge into `develop` through pull requests.
 - Normal feature/fix work targets `develop`. Release promotion is `develop` to `release`; `draft` is used for staging validation. GitHub's default branch is `release`, so tools that assume the default branch (Claude Code's git context, `gh pr create` without `--base`) pick the wrong target; open topic-branch pull requests with `--base develop`.
 - Work for the 4.0.0 release goes to the `4.0.0-dev` integration branch instead. It was cut from `develop` at 79bec58b, and the AozoraEpub3-free EPUB builder (`lib/epub/`) is one example. Open those topic-branch pull requests with `--base 4.0.0-dev`. Merging `4.0.0-dev` back into `develop` and syncing later `develop` fixes into it each need an explicit request.
