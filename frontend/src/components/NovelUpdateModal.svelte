@@ -342,16 +342,16 @@
         <div class="text-sm text-gray-700 dark:text-gray-300">
           <i class="fas fa-info-circle text-blue-600 dark:text-blue-400"></i>
           {#if selectedTags.length > 0 || includeFrozen}
-            対象: <span class="font-semibold text-blue-600 dark:text-blue-400"
-              >{effectiveCount}件</span
-            >
+            対象: <span class="font-semibold text-blue-600 dark:text-blue-400">
+              {effectiveCount}件
+            </span>
             {#if effectiveCount !== selectedCount}
               <span class="text-xs ml-1">（選択: {selectedCount}件）</span>
             {/if}
           {:else}
-            対象: <span class="font-semibold text-blue-600 dark:text-blue-400"
-              >{selectedCount}件</span
-            >
+            対象: <span class="font-semibold text-blue-600 dark:text-blue-400">
+              {selectedCount}件
+            </span>
           {/if}
         </div>
 
