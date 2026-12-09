@@ -15,7 +15,7 @@ module EpubBuilder
   #
   class XhtmlWriter
     Page = Struct.new(:id, :body, :headings, :body_class, keyword_init: true)
-    Split = Struct.new(:lines, :open_start, :open_end, :body_class, keyword_init: true)
+    Split = Struct.new(:lines, :open_start, :open_end, :inline_start, :body_class, keyword_init: true)
     Heading = Struct.new(:id, :title, keyword_init: true)
 
     INLINE = {
@@ -42,11 +42,12 @@ module EpubBuilder
 
     def write(body)
       pages = []
-      split_pages(body).each_with_index do |(lines, body_class), index|
+      split_pages(body).each_with_index do |(lines, body_class, inline_start), index|
         @headings = []
         @page_id = format("p%04d", index + 1)
         @heading_count = 0
-        @open_inline = []
+        # 前のページから続く文字装飾は、ページの先頭で開き直す
+        @open_inline = inline_start
         html = lines.map { |line| write_line(line) }.join("\n")
         pages << Page.new(id: @page_id, body: html, headings: @headings, body_class: body_class)
       end
@@ -56,23 +57,25 @@ module EpubBuilder
     private
 
     def split_pages(body)
-      # 前書き・後書きは改ページの中にも入りうるので、各ページの先頭と末尾で開いているものを持つ
-      pages = [Split.new(lines: [], open_start: nil)]
+      # 前書き・後書きと文字装飾は改ページをまたぎうるので、各ページの先頭と末尾で開いているものを持つ
+      pages = [Split.new(lines: [], open_start: nil, inline_start: [])]
       open_block = nil
+      open_inline = []
       body.each_line(chomp: true) do |line|
         if page_break_line?(line)
           next if pages.last.lines.empty?
 
           pages.last.open_end = open_block
-          pages << Split.new(lines: [], open_start: open_block)
+          pages << Split.new(lines: [], open_start: open_block, inline_start: open_inline.dup)
         elsif single_page_illust?(line)
-          # 単ページの挿絵は前書き・後書きの枠に入れない
+          # 単ページの挿絵は前書き・後書きの枠にも文字装飾にも入れない
           pages.last.open_end = open_block
-          pages << Split.new(lines: [line], body_class: "illust_page")
-          pages << Split.new(lines: [], open_start: open_block)
+          pages << Split.new(lines: [line], inline_start: [], body_class: "illust_page")
+          pages << Split.new(lines: [], open_start: open_block, inline_start: open_inline.dup)
         else
           pages.last.lines << line
           open_block = block_after(line, open_block)
+          open_inline = inline_after(line, open_inline)
         end
       end
       pages.last.open_end = open_block
@@ -86,8 +89,23 @@ module EpubBuilder
         # 前書き・後書きの途中で分かれたページは、ページの中で閉じて次のページで開き直す
         lines.unshift(IR.tag(page.open_start)) if page.open_start
         lines.push(IR.tag(:"#{page.open_end}_end")) if page.open_end
-        [lines, page.body_class]
+        [lines, page.body_class, page.inline_start]
       end
+    end
+
+    # 行末で開いたままの文字装飾（write_line と同じく、リンクは行をまたがない）
+    def inline_after(line, open_inline)
+      open_inline = open_inline.dup
+      IR.replace_tokens(line) do |kind, _|
+        opener = kind.to_s.delete_suffix("_end").to_sym
+        if INLINE.key?(kind)
+          open_inline << kind
+        elsif opener != kind && INLINE.key?(opener)
+          open_inline.delete(opener)
+        end
+        ""
+      end
+      open_inline
     end
 
     # 挿絵の目印だけの行で、画像が単ページにする大きさのもの

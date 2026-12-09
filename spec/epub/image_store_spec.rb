@@ -108,5 +108,16 @@ describe EpubBuilder::ImageStore do
       expect(pages[2].body).not_to include("<img")
       expect(store.warnings.size).to eq 1
     end
+
+    it "単ページの挿絵をはさんでも、前後の文字装飾は続く" do
+      png("big.png", 600, 800)
+      body = "#{ir.tag(:bold)}前\n#{ir.tag(:illust, "big.png")}\n後#{ir.tag(:bold_end)}\n装飾なし"
+      pages = EpubBuilder::XhtmlWriter.new(images: store).write(body)
+      expect(pages.map(&:body)).to eq [
+        %(<p><span class="b">前</span></p>),
+        %(<p><img class="illust" src="../image/i0001.png" alt="" /></p>),
+        %(<p><span class="b">後</span></p>\n<p>装飾なし</p>),
+      ]
+    end
   end
 end
