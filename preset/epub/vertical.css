@@ -1,0 +1,81 @@
+@charset "utf-8";
+@namespace "http://www.w3.org/1999/xhtml";
+
+/* narou-mod EPUB 試作: 縦書き用の基本スタイル */
+
+html {
+  writing-mode: vertical-rl;
+  -epub-writing-mode: vertical-rl;
+  -webkit-writing-mode: vertical-rl;
+  line-break: strict;
+  -epub-line-break: strict;
+  -webkit-line-break: strict;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: serif;
+  line-height: 1.8em;
+}
+
+p {
+  margin: 0;
+  padding: 0;
+}
+
+h2 {
+  font-size: 1.2em;
+  font-weight: bold;
+  margin: 0 0 0 2em;
+}
+
+rt {
+  font-size: 0.5em;
+}
+
+em.sesame {
+  font-style: normal;
+  text-emphasis-style: sesame;
+  -epub-text-emphasis-style: sesame;
+  -webkit-text-emphasis-style: sesame;
+}
+
+.tcy {
+  text-combine-upright: all;
+  -epub-text-combine: horizontal;
+  -webkit-text-combine: horizontal;
+}
+
+.b { font-weight: bold; }
+.i { font-style: italic; }
+.strike { text-decoration: line-through; }
+
+.half_em_space { padding-top: 0.5em; }
+
+.jisage_1 { padding-top: 1em; }
+.jisage_2 { padding-top: 2em; }
+.jisage_3 { padding-top: 3em; }
+
+.introduction,
+.postscript {
+  font-size: 0.85em;
+  line-height: 1.5em;
+  margin: 1em 0.5em;
+  padding: 0.5em;
+}
+.introduction { border-right: 3px solid #aaa; color: #555; }
+.postscript { border-right: 3px solid #888; color: #222; }
+
+img.illust {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.title_page h1 {
+  font-size: 1.5em;
+  margin: 2em 0 0 2em;
+}
+.title_page .author {
+  padding-top: 8em;
+}
