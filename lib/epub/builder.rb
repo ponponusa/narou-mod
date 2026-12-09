@@ -1,0 +1,53 @@
+# frozen_string_literal: true
+
+require "cgi"
+require "lib/core/narou"
+require "lib/epub/ir"
+require "lib/epub/text_source"
+require "lib/epub/xhtml_writer"
+require "lib/epub/package"
+require "lib/epub/plain_text"
+
+module EpubBuilder
+  CSS_PATH = File.join(Narou.preset_dir, "epub", "vertical.css")
+
+  #
+  # 試作: テキストファイルから縦書き EPUB を作る
+  #
+  # 戻り値は { epub:, text:, warnings: }。CLI にはまだつないでいない。
+  #
+  class Builder
+    def self.build_from_text_file(path, epub_path:, text_path: nil)
+      new.build(TextSource.convert_file(path), epub_path: epub_path, text_path: text_path)
+    end
+
+    def build(source, epub_path:, text_path: nil)
+      writer = XhtmlWriter.new
+      pages = writer.write(source.body)
+      package = Package.new(title: source.title, author: source.author)
+      package.add_css("style/book.css", File.read(CSS_PATH, encoding: "UTF-8"))
+      css = ["style/book.css"]
+
+      title_href = package.add_page("title", title: source.title, css_hrefs: css, body_class: "title_page",
+                                             body: title_page(source))
+      package.add_toc("表紙", title_href)
+      pages.each do |page|
+        href = package.add_page(page.id, title: source.title, body: page.body, css_hrefs: css)
+        page.headings.each { |heading| package.add_toc(heading.title, "#{href}##{heading.id}") }
+      end
+      package.write(epub_path)
+      File.write(text_path, PlainText.document(title: source.title, author: source.author, body: source.body)) if text_path
+
+      { epub: epub_path, text: text_path, warnings: source.unknown_chuki.map { |c| "未対応の注記: #{c}" } + writer.warnings }
+    end
+
+    private
+
+    def title_page(source)
+      <<~HTML.chomp
+        <h1>#{CGI.escapeHTML(source.title)}</h1>
+        <p class="author">#{CGI.escapeHTML(source.author)}</p>
+      HTML
+    end
+  end
+end

@@ -6,7 +6,7 @@ This file is the source of truth for repository-wide policy. Keep provider-speci
 ## Repository Snapshot
 
 - Detected languages: Ruby, Markdown, TypeScript, JavaScript, Python
-- Approximate tracked context files scanned: 574
+- Approximate tracked context files scanned: 595
 
 ## Detected Manifests
 
@@ -61,7 +61,7 @@ This file is the source of truth for repository-wide policy. Keep provider-speci
 - Backend: Sinatra 4, Rack 3, Puma, ActiveSupport 8, Nokogiri, rubyzip, Haml 5 (pinned below 6 for the legacy views), Tilt, and sass-embedded.
 - Frontend: Astro/Svelte under `frontend/`; its stack, commands, and rules live only in `frontend/AGENTS.md`.
 - Ruby entry points: `narou.rb` for the checkout and `bin/narou-mod` for the packaged executable. `bin/narou-mod` runs `./narou.rb` whenever the current directory contains `narou.rb`, so an installed gem started from the repository root executes checkout code.
-- Domain and CLI code: `lib/core/`, `lib/narou/`, `lib/novel/`, `lib/conversion/`, `lib/ebook/`, `lib/output/`, and `lib/cli/` (commands in `lib/cli/command/`). Shared support lives in `lib/extensions/`, `lib/mixin/`, and `lib/utilities/`; bootstrap and load guards in `lib/loading/`.
+- Domain and CLI code: `lib/core/`, `lib/narou/`, `lib/novel/`, `lib/conversion/`, `lib/ebook/`, `lib/output/`, and `lib/cli/` (commands in `lib/cli/command/`). Shared support lives in `lib/extensions/`, `lib/mixin/`, and `lib/utilities/`; bootstrap and load guards in `lib/loading/`. `lib/epub/` is a prototype EPUB builder that does not need AozoraEpub3 and is not wired to the CLI yet: a copy of `lib/novel/converterbase*` as `EpubConverter` that emits private-use IR tokens instead of Aozora notation, plus the XHTML writer and EPUB packager. Its specs live in `spec/epub/`, and it reads `preset/epub/vertical.css`. Converter fixes do not reach this copy automatically.
 - Web server: `lib/web/appserver.rb` requires each v1/v2 route module and calls `Narou::ApiV{1,2}::<Name>.register(self)`, so a new route module needs both; `v2/base.rb` is mixed in with `include Narou::ApiV2::Base` instead. `lib/web/api/v1/` serves the legacy unversioned `/api/*` paths; `lib/web/api/v2/` serves `/api/v2/*` (follow `v2/novels.rb`; shared helpers in `v2/base.rb`). Sinatra helpers are in `lib/web/server/helpers.rb`, route groups in `lib/web/routes/` (`static_file.rb` serves the built frontend), and the legacy Haml views and static files in `lib/web/views/` and `lib/web/public/`. Only `/`, `/settings`, and `/style.css` switch to Haml in `narou.rb web --legacy` mode; the default mode serves `frontend/dist` there and returns 500 "Frontend not built" when it is missing. The widget, partial, notepad, and per-novel setting Haml routes and `lib/web/public/` are served in both modes, so edits there affect the default server too.
 - Tests: RSpec under `spec/` (about 1,400 examples); Playwright flows under `frontend/e2e/`.
 
@@ -135,13 +135,14 @@ Choose the smallest validation set that proves the changed behavior, then expand
 | Agent context | Project-scoped `agent_context.py check`, `skills check`, sync/routes idempotency, and `git diff --check` |
 | Documentation only | Verify each changed claim against code, manifests, or command output, and run `git diff --check` |
 
-CI runs on pull requests to `develop`, `release`, and `draft` and on pushes to `release` and `draft`. Its build-test job runs, in order: `npm ci`, Playwright browser install, `npm run build`, `npm run validate:html`, `npm run check`, `npm run test:e2e:smoke`, `npm run test:e2e:integration`, and RSpec. It does not run `format:check` or RuboCop, so run those locally. A separate job regenerates agent context with `scaffold . --agent codex` and fails on drift. Local validation should follow the same order for changes crossing backend/frontend boundaries.
+CI runs on pull requests to `develop`, `release`, `draft`, and `4.0.0-dev` and on pushes to `release` and `draft`. Its build-test job runs, in order: `npm ci`, Playwright browser install, `npm run build`, `npm run validate:html`, `npm run check`, `npm run test:e2e:smoke`, `npm run test:e2e:integration`, and RSpec. It does not run `format:check` or RuboCop, so run those locally. A separate job regenerates agent context with `scaffold . --agent codex` and fails on drift. The `epubcheck` job builds EPUBs from the golden cases with `spec/epub/builder_spec.rb` and validates them with W3C EPUBCheck (pinned version and SHA-256, Java in CI only). It keeps them as the `epub-prototype` artifact. EPUBCheck is not expected locally. Local validation should follow the same order for changes crossing backend/frontend boundaries.
 
 ## Git, Branches, and Releases
 
 - Use Git author and committer `ponpon.USA <init0531.usa@gmail.com>`; do not introduce another identity. Older merges made through the GitHub web UI carry other identities; do not rewrite history to change them.
 - Use imperative English commit subjects and reference related issues as `#123` when applicable. Topic branches use `feature/<topic>`, `fix/<topic>`, or `chore/<topic>` and merge into `develop` through pull requests.
 - Normal feature/fix work targets `develop`. Release promotion is `develop` to `release`; `draft` is used for staging validation. GitHub's default branch is `release`, so tools that assume the default branch (Claude Code's git context, `gh pr create` without `--base`) pick the wrong target; open topic-branch pull requests with `--base develop`.
+- Work for the 4.0.0 release goes to the `4.0.0-dev` integration branch instead. It was cut from `develop` at 79bec58b, and the AozoraEpub3-free EPUB builder (`lib/epub/`) is one example. Open those topic-branch pull requests with `--base 4.0.0-dev`. Merging `4.0.0-dev` back into `develop` and syncing later `develop` fixes into it each need an explicit request.
 - Pushes to `release` or `draft` build platform gems and can create/update GitHub Releases. Do not push or merge to those branches without an explicit release request.
 - A version bump changes exactly `lib/core/version.rb`, the `CHANGELOG.md` heading (`Unreleased` becomes `X.Y.Z (YYYY-MM-DD)`), the `Gemfile.lock` PATH version, and the `README.md` install example.
 - Release tags append the `commitversion` commit suffix to the gem version (for example `3.1.6-<commit>`), while gem asset filenames use the plain gem version and the Linux/macOS gem has no platform suffix (`narou-mod-<version>.gem` vs `narou-mod-<version>-x64-mingw-ucrt.gem`). Verify the computed version and both artifacts during release work.
