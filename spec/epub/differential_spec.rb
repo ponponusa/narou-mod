@@ -9,6 +9,7 @@ require "lib/conversion/html"
 require "lib/conversion/illustration"
 require "lib/epub/converter"
 require "lib/epub/aozora"
+require "lib/epub/xhtml_writer"
 require "tmpdir"
 
 #
@@ -167,11 +168,33 @@ describe "旧経路と新しい変換ロジックの差分" do
 
     after { FileUtils.remove_entry(archive) }
 
-    it "外字として使われた私用領域の文字も残る" do
-      pending "新しいロジックは入口で私用領域の文字を消している（4.0.0 改修要項の U3、D14 の前提）"
+    # 外字の例。U+E000〜E005 と U+F000 台は、以前は目印の区切りや字数に使っていた文字
+    let(:body) do
+      <<~TEXT
+        外字\u{E0A0}を含む文章。
+        \u{F8FF}で始まる行
+        ｜外\u{E003}字《がい\u{E001}じ》と\u{E000}\u{E105}\u{E002}\u{E001}の並び
+        第\u{F003}話の１２３
+      TEXT
+    end
+
+    it "外字として使われた私用領域の文字も、従来どおり残る" do
       old_converter, new_converter = build_converters("#{archive}/")
-      body = "外字\u{E0A0}を含む文章。\n\u{F8FF}の記号も。"
-      expect(to_aozora(new_converter.convert(body.dup, "body"))).to eq old_converter.convert(body.dup, "body")
+      %w(body textfile).each do |type|
+        input = type == "textfile" ? "題名\n作者\n\n#{body}" : body
+        expect(to_aozora(new_converter.convert(input.dup, type))).to eq(old_converter.convert(input.dup, type)), type
+      end
+    end
+
+    it "XHTML にも外字が残り、目印の区切りの文字は残らない" do
+      _, new_converter = build_converters("#{archive}/")
+      writer = EpubBuilder::XhtmlWriter.new
+      ir = EpubBuilder::IR.seal_ruby(EpubBuilder::Aozora.to_ir(new_converter.convert("#{body}\u{FDD0}\u{FDEF}", "body")))
+      html = writer.write(ir).map(&:body).join("\n")
+      expect(html).to include("\u{E0A0}", "\u{F8FF}", "\u{F003}")
+      expect(html).to include %(<ruby>外\u{E003}字<rt>がい\u{E001}じ</rt></ruby>)
+      expect(html).not_to match EpubBuilder::IR::NONCHARACTER_PATTERN
+      expect(writer.warnings).to eq []
     end
   end
 end

@@ -76,7 +76,7 @@ describe EpubBuilder::TextSource do
       ConverterBase.new(@setting, inspector, Illustration.new(@setting, inspector)).convert(text.dup, "textfile")
     end
 
-    it "目印を戻すと従来の変換と一致し、XHTML と .txt に私用領域の文字が残らない" do
+    it "目印を戻すと従来の変換と一致し、XHTML と .txt に目印の文字が残らない" do
       result = described_class.new(@setting).convert(text.dup)
       expect([result.title, result.author, EpubBuilder::Aozora.from_ir(result.body)].join("\n").rstrip)
         .to eq original_output.rstrip
@@ -86,6 +86,7 @@ describe EpubBuilder::TextSource do
       plain = EpubBuilder::PlainText.document(title: result.title, author: result.author, body: result.body)
       expect(html).not_to match EpubBuilder::IR::PUA_PATTERN
       expect(plain).not_to match EpubBuilder::IR::PUA_PATTERN
+      expect(html + plain).not_to match EpubBuilder::IR::NONCHARACTER_PATTERN
       expect(writer.warnings).to eq []
       expect(html).to include %(<ruby>なに<span class="tcy">!?</span>　<rt>なに</rt></ruby>)
       expect(html).to include %(<ruby><em class="sesame">強調</em><rt>きょうちょう</rt></ruby>)

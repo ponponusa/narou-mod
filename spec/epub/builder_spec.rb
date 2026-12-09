@@ -12,7 +12,8 @@ require "lib/epub/builder"
 describe EpubBuilder::Builder do
   test_text_dir = File.expand_path("../data/convert_test", __dir__)
   cases = Dir.glob(File.join(test_text_dir, "*", "test_*.txt")).sort
-  pua = /[\u{E000}-\u{F8FF}]/
+  # 目印に使う文字（区切りの非文字と、種類・字数の私用領域の文字）。golden の入力には外字がない
+  pua = /[\u{E000}-\u{F8FF}\u{FDD0}-\u{FDEF}]/
 
   before :all do
     @pwd = Dir.pwd

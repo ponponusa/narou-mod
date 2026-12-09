@@ -5,7 +5,7 @@
 #
 # 整形処理は文字列に gsub を繰り返すため、XHTML のタグを途中で入れると
 # 後段の処理（全角化・漢数字化など）がタグを壊す。そこで ASCII と数字を
-# 含まない Unicode 私用領域の文字だけで目印を作る。
+# 含まない文字だけで目印を作る。
 #
 #   目印 = OPEN + 種類(1文字) + 引数(任意) + CLOSE
 #
@@ -13,13 +13,19 @@
 # 親文字とルビには縦中横などの目印が入りうるので、その OPEN・CLOSE・SEP は
 # 入れ子用の文字（NESTED）に置き換えて持ち、取り出すときに戻す。
 #
+# 区切りの文字（OPEN・CLOSE・SEP・NESTED）は Unicode の非文字（U+FDD0〜）を使い、
+# 入力からはこれだけを取り除く。種類と字数は私用領域の文字だが、区切りの文字の
+# 内側でしか意味を持たないので、本文の外字（私用領域の文字）とはぶつからない。
+#
 module EpubBuilder
   module IR
-    OPEN = "\u{E000}"
-    CLOSE = "\u{E001}"
-    SEP = "\u{E002}"
-    NESTED = { OPEN => "\u{E003}", CLOSE => "\u{E004}", SEP => "\u{E005}" }.freeze
+    OPEN = "\u{FDD0}"
+    CLOSE = "\u{FDD1}"
+    SEP = "\u{FDD2}"
+    NESTED = { OPEN => "\u{FDD3}", CLOSE => "\u{FDD4}", SEP => "\u{FDD5}" }.freeze
     UNNESTED = NESTED.invert.freeze
+    # 区切りの文字に使う非文字の範囲。テキストの交換には使われない
+    NONCHARACTER_PATTERN = /[\u{FDD0}-\u{FDEF}]/
     PUA_PATTERN = /[\u{E000}-\u{F8FF}]/
 
     KINDS = {
@@ -120,9 +126,10 @@ module EpubBuilder
       str.ord - DIGIT_BASE
     end
 
-    # 未信頼の入力に含まれる私用領域の文字を取り除く
+    # 未信頼の入力に含まれる非文字（区切りの文字と同じ範囲）を取り除く。
+    # 私用領域の文字は外字として使われるので残す
     def sanitize(text)
-      text.gsub(PUA_PATTERN, "")
+      text.gsub(NONCHARACTER_PATTERN, "")
     end
 
     # 目印を順に取り出す。ブロックには (種類, 引数) を渡し、戻り値で置き換える
