@@ -161,9 +161,9 @@
             <span class="flex-1 text-sm text-gray-900 dark:text-gray-100">
               {option.label}
               {#if option.count !== undefined}
-                <span class="text-gray-500 dark:text-gray-400"
-                  >({option.count})</span
-                >
+                <span class="text-gray-500 dark:text-gray-400">
+                  ({option.count})
+                </span>
               {/if}
             </span>
           </label>

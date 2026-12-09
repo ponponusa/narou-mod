@@ -822,13 +822,15 @@
                 <div class="setting-label">
                   <span
                     class="text-sm font-medium text-gray-900 dark:text-gray-100"
-                    >{key}</span
                   >
+                    {key}
+                  </span>
                   {#if scope === "global"}
                     <span
                       class="ml-2 px-2 py-0.5 text-xs bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 rounded"
-                      >Global</span
                     >
+                      Global
+                    </span>
                   {/if}
                   {#if variable.help}
                     <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
