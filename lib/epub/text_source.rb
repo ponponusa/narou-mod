@@ -15,7 +15,8 @@ module EpubBuilder
   # 小説ごとの converter.rb はまだ読まない（決定: 新経路では before だけ呼ぶ）。
   #
   class TextSource
-    Result = Struct.new(:title, :author, :body, :unknown_chuki, :use_dakuten_font, :setting, keyword_init: true)
+    # cover は表紙の画像のファイル名（小説のフォルダからの相対パス）。なければ nil
+    Result = Struct.new(:title, :author, :body, :unknown_chuki, :use_dakuten_font, :setting, :cover, keyword_init: true)
 
     def self.convert_file(path, ignore_force: true, ignore_default: true)
       archive_path = "#{File.dirname(path)}/"

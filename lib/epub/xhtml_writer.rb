@@ -11,9 +11,11 @@ module EpubBuilder
   # - 1 行を 1 段落（<p>）にする。空行は <p><br /></p>
   # - 前書き・後書きは <div>、中見出しは <h2> にして目次に載せる
   # - 文字装飾は行をまたいでもよい。行末でいったん閉じ、次の行で開き直す
+  # - 挿絵は images（ImageStore）で EPUB に入れた画像を指す。大きい挿絵だけの行は 1 ページにする
   #
   class XhtmlWriter
-    Page = Struct.new(:id, :body, :headings, keyword_init: true)
+    Page = Struct.new(:id, :body, :headings, :body_class, keyword_init: true)
+    Split = Struct.new(:lines, :open_start, :open_end, :body_class, keyword_init: true)
     Heading = Struct.new(:id, :title, keyword_init: true)
 
     INLINE = {
@@ -32,19 +34,21 @@ module EpubBuilder
 
     attr_reader :warnings
 
-    def initialize
+    # images を渡さないときは、挿絵の引数をそのまま src にする（画像を入れない試作の確認用）
+    def initialize(images: nil)
+      @images = images
       @warnings = []
     end
 
     def write(body)
       pages = []
-      split_pages(body).each_with_index do |lines, index|
+      split_pages(body).each_with_index do |(lines, body_class), index|
         @headings = []
         @page_id = format("p%04d", index + 1)
         @heading_count = 0
         @open_inline = []
         html = lines.map { |line| write_line(line) }.join("\n")
-        pages << Page.new(id: @page_id, body: html, headings: @headings)
+        pages << Page.new(id: @page_id, body: html, headings: @headings, body_class: body_class)
       end
       pages
     end
@@ -52,33 +56,49 @@ module EpubBuilder
     private
 
     def split_pages(body)
-      pages = [[]]
-      # 各ページの先頭で開いている前書き・後書き（改ページは前書き・後書きの中にも入りうる）
-      open_at_start = [nil]
+      # 前書き・後書きは改ページの中にも入りうるので、各ページの先頭と末尾で開いているものを持つ
+      pages = [Split.new(lines: [], open_start: nil)]
       open_block = nil
       body.each_line(chomp: true) do |line|
         if page_break_line?(line)
-          next if pages.last.empty?
+          next if pages.last.lines.empty?
 
-          pages << []
-          open_at_start << open_block
+          pages.last.open_end = open_block
+          pages << Split.new(lines: [], open_start: open_block)
+        elsif single_page_illust?(line)
+          # 単ページの挿絵は前書き・後書きの枠に入れない
+          pages.last.open_end = open_block
+          pages << Split.new(lines: [line], body_class: "illust_page")
+          pages << Split.new(lines: [], open_start: open_block)
         else
-          pages.last << line
+          pages.last.lines << line
           open_block = block_after(line, open_block)
         end
       end
-      open_at_start << open_block
-      pages.each_with_index.filter_map do |lines, index|
+      pages.last.open_end = open_block
+      pages.filter_map do |page|
+        lines = page.lines
         # 改ページ直後と末尾の空行はページの余白になるだけなので捨てる
         lines.shift while lines.first&.strip&.empty?
         lines.pop while lines.last&.strip&.empty?
         next if lines.empty?
 
         # 前書き・後書きの途中で分かれたページは、ページの中で閉じて次のページで開き直す
-        lines.unshift(IR.tag(open_at_start[index])) if open_at_start[index]
-        lines.push(IR.tag(:"#{open_at_start[index + 1]}_end")) if open_at_start[index + 1]
-        lines
+        lines.unshift(IR.tag(page.open_start)) if page.open_start
+        lines.push(IR.tag(:"#{page.open_end}_end")) if page.open_end
+        [lines, page.body_class]
       end
+    end
+
+    # 挿絵の目印だけの行で、画像が単ページにする大きさのもの
+    def single_page_illust?(line)
+      return false unless @images
+
+      tokens = tokenize(line)
+      return false unless tokens.all? { |type, text| type == :token || text.strip.empty? }
+
+      illusts = tokens.select { |type, kind| type == :token && kind == :illust }
+      illusts.size == 1 && tokens.count { |type, _| type == :token } == 1 && @images.resolve(illusts[0][2])&.single_page
     end
 
     def block_after(line, open_block)
@@ -160,7 +180,12 @@ module EpubBuilder
       when :link_end
         inner << "</a>" if @open_inline.delete(:link)
       when :illust
-        inner << %(<img class="illust" src="#{CGI.escapeHTML(arg)}" alt="" />)
+        if @images
+          image = @images.resolve(arg)
+          inner << %(<img class="illust" src="../#{CGI.escapeHTML(image.href)}" alt="" />) if image
+        else
+          inner << %(<img class="illust" src="#{CGI.escapeHTML(arg)}" alt="" />)
+        end
       # 濁点つきの字は結合用の濁点（U+3099）を親の字の直後に付けて表す（暫定。濁点フォントは未対応）
       when :dakuten_end
         inner << "&#x3099;</span>" if @open_inline.delete(:dakuten)

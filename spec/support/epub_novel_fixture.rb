@@ -2,6 +2,7 @@
 
 require "yaml"
 require "fileutils"
+require "zlib"
 
 #
 # 新しい EPUB 経路の spec 用に、管理小説（toc.yaml と 本文/*.yaml）を合成して書き出す。
@@ -34,6 +35,19 @@ module EpubNovelFixture
   ].freeze
 
   module_function
+
+  # 単色のグレースケール PNG を書き出す（CRC も正しい、EPUBCheck が読める画像）
+  def write_png(path, width, height)
+    chunk = ->(type, data) { [data.bytesize].pack("N") + type + data + [Zlib.crc32(type + data)].pack("N") }
+    raw = ("\x00".b + ("\x80".b * width)) * height
+    png = "\x89PNG\r\n\x1A\n".b +
+          chunk.call("IHDR".b, [width, height, 8, 0, 0, 0, 0].pack("NNCCCCC")) +
+          chunk.call("IDAT".b, Zlib::Deflate.deflate(raw)) +
+          chunk.call("IEND".b, "".b)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.binwrite(path, png)
+    path
+  end
 
   # dir に小説を書き出す。sections で話の中身を、toc で目次の値を差し替えられる
   def write(dir, sections: SECTIONS, toc: {})

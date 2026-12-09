@@ -9,7 +9,7 @@ module EpubBuilder
   #
   # EPUB 3 のパッケージ（ZIP）を書き出す
   #
-  # mimetype を先頭・無圧縮で置き、container.xml、OPF、nav、toc.ncx、本文 XHTML、CSS を格納する。
+  # mimetype を先頭・無圧縮で置き、container.xml、OPF、nav、toc.ncx、本文 XHTML、CSS、画像を格納する。
   #
   class Package
     Item = Struct.new(:id, :href, :media_type, :properties, :body, :in_spine, keyword_init: true)
@@ -35,6 +35,12 @@ module EpubBuilder
 
     def add_css(href, css)
       @items << Item.new(id: "css_#{@items.size}", href: href, media_type: "text/css", body: css, in_spine: false)
+    end
+
+    def add_image(href, media_type:, body:)
+      item = Item.new(id: "img_#{@items.size}", href: href, media_type: media_type, body: body, in_spine: false)
+      @items << item
+      item
     end
 
     def add_page(id, title:, body:, css_hrefs:, body_class: nil)

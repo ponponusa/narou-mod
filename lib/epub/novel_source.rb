@@ -4,6 +4,7 @@ require "lib/novel/novelsetting"
 require "lib/novel/downloader"
 require "lib/novel/sitesetting"
 require "lib/novel/novel_converter/title_decorator"
+require "lib/novel/novel_converter/output_helper"
 require "lib/output/inspector"
 require "lib/conversion/html"
 require "lib/conversion/illustration"
@@ -19,7 +20,9 @@ module EpubBuilder
   # NovelConverter の convert_main_for_novel と subtitles_to_sections_sequential の流れをなぞり、
   # template/novel.txt.erb の並びを目印で組み立てる。結果は TextSource と同じ形で、Builder にそのまま渡せる。
   #
-  # まだしないこと: 小説ごとの converter.rb（A8）、表紙と挿絵の同梱（A3）、slice_size での分割、
+  # 表紙は小説のフォルダの cover.jpg・cover.png・cover.jpeg（旧経路と同じ）。
+  #
+  # まだしないこと: 小説ごとの converter.rb（A8）、slice_size での分割、
   # 並列の経路と section キャッシュ（キャッシュは旧経路の青空形式なので、混ぜない）。
   # テンプレートの注記のうち目印がないもの（区切り線、柱、ページの左右中央、大きな文字、
   # 小さな文字、地付き、小書き）は出さない（A5）。
@@ -57,7 +60,8 @@ module EpubBuilder
         body: build_body(story, toc["toc_url"].to_s, sections),
         unknown_chuki: @unknown.uniq,
         use_dakuten_font: @converter.use_dakuten_font,
-        setting: @setting
+        setting: @setting,
+        cover: NovelConverter::OutputHelper.get_cover_filename(@setting.archive_path)
       )
     end
 
