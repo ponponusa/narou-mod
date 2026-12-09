@@ -553,7 +553,7 @@ module Command
         },
         "convert.add-dc-subject-to-epub" => {
           type: :boolean,
-          help: "EPUB変換時にstandard.opfファイルにdc:subject要素を追加する。" \
+          help: "EPUB変換時にOPFファイルにdc:subject要素を追加する。" \
                 "小説のタグ情報がdc:subjectとして埋め込まれます",
           tab: :general
         },

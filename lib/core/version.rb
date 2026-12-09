@@ -5,7 +5,7 @@
 #
 
 module Narou
-  VERSION = "3.1.10".freeze
+  VERSION = "3.1.11".freeze
 
   commit_path = File.expand_path("../../commitversion", __dir__)
   commit_value = if File.exist?(commit_path)
