@@ -154,7 +154,6 @@ Gem::Specification.new do |gem|
   # TUI（ターミナルUI）
   gem.add_runtime_dependency "tty-box",            "~> 0.7"
   gem.add_runtime_dependency "tty-markdown",       "~> 0.7"
-  gem.add_runtime_dependency "tty-prompt",         "~> 0.23"
   gem.add_runtime_dependency "tty-spinner",        "~> 0.9"
 
   # ネイティブ拡張・FFI
