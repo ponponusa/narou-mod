@@ -291,13 +291,15 @@
                   <div class="setting-label">
                     <span
                       class="text-sm font-medium text-gray-900 dark:text-gray-100"
-                      >{item.name}</span
                     >
+                      {item.name}
+                    </span>
                     {#if item.is_forced}
                       <span
                         class="ml-2 px-2 py-0.5 text-xs bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-200 rounded"
-                        >Force</span
                       >
+                        Force
+                      </span>
                     {/if}
                     {#if item.help}
                       <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
@@ -358,9 +360,9 @@
                         <option value="">未設定</option>
                         {#if item.select_keys && item.select_summaries}
                           {#each item.select_keys as key, i}
-                            <option value={key}
-                              >{item.select_summaries[i]}</option
-                            >
+                            <option value={key}>
+                              {item.select_summaries[i]}
+                            </option>
                           {/each}
                         {/if}
                       </select>
@@ -375,9 +377,9 @@
                       >
                         {#if item.select_keys && item.select_summaries}
                           {#each item.select_keys as key, i}
-                            <option value={key}
-                              >{item.select_summaries[i]}</option
-                            >
+                            <option value={key}>
+                              {item.select_summaries[i]}
+                            </option>
                           {/each}
                         {/if}
                       </select>

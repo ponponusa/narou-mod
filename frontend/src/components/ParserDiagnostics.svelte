@@ -206,9 +206,9 @@
                 <div class="novel-title">{novel.title}</div>
                 <div class="novel-meta">
                   <span class="novel-id">ID: {novel.id}</span>
-                  <span class="novel-engine"
-                    >エンジン: {novel.parser_engine}</span
-                  >
+                  <span class="novel-engine">
+                    エンジン: {novel.parser_engine}
+                  </span>
                 </div>
               </div>
             {/each}
