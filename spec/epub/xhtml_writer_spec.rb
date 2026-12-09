@@ -106,4 +106,15 @@ describe EpubBuilder::XhtmlWriter do
     expect(pages[1].headings.map(&:title)).to eq ["見出し漢字"]
     expect(parse(pages[1].body).at_css("h2.jisage_3 ruby rt").text).to eq "かんじ"
   end
+
+  it "改ページをまたぐ装飾は、次のページの先頭で開き直す" do
+    body = "#{ir.tag(:bold)}前のページ#{ir.tag(:sesame)}傍点\n#{ir.tag(:page_break)}\n" \
+           "次のページ#{ir.tag(:sesame_end)}まで#{ir.tag(:bold_end)}\n#{ir.tag(:page_break)}\n装飾なし"
+    pages, = write(body)
+    expect(pages.map(&:body)).to eq [
+      %(<p><span class="b">前のページ<em class="sesame">傍点</em></span></p>),
+      %(<p><span class="b"><em class="sesame">次のページ</em>まで</span></p>),
+      "<p>装飾なし</p>",
+    ]
+  end
 end
