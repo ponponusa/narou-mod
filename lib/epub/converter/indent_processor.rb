@@ -4,11 +4,24 @@
 # EpubConverter indent and formatting methods
 #
 
+require "lib/epub/aozora"
+
 class EpubConverter
   module IndentProcessor
     HALF_INDENT_TARGET = /^[ 　\t]*((?:[〔「『(（【〈《≪〝])|(?:#{IR.tag(:ldaq)}))/
     FULL_INDENT_TARGET = /^[ 　\t]*(――)/
-    AUTO_INDENT_IGNORE_INDENT_CHAR = Inspector::IGNORE_INDENT_CHAR.sub("・", "") + IR::OPEN
+    AUTO_INDENT_IGNORE_INDENT_CHAR = Inspector::IGNORE_INDENT_CHAR.sub("・", "")
+    LINE_HEAD_TOKEN = /^#{IR::TOKEN_PATTERN}/o
+
+    #
+    # 行頭の目印を、青空文庫形式に戻したときの先頭の文字に読み替える
+    #
+    # 字下げの判定を従来の変換と同じにするため。注記は「［」「※」で始まるので字下げしないが、
+    # リンク（<a href=…>）やルビ（｜…《…》）で始まる行は従来どおり字下げの対象になる。
+    #
+    def aozora_line_head(token)
+      EpubBuilder::Aozora.from_ir(token)[0]
+    end
 
     #
     # 行頭かぎ括弧(等)に二分アキを追加する
@@ -35,15 +48,20 @@ class EpubConverter
     #
     def auto_indent(data)
       data.gsub!(FULL_INDENT_TARGET, "　\\1")
-      if @setting.enable_force_indent || (@setting.enable_auto_indent && @inspector.inspect_indent(data.gsub(/^#{IR::OPEN}/o, "［")))
-        data.gsub!(/^([^#{AUTO_INDENT_IGNORE_INDENT_CHAR}])/) do
+      if @setting.enable_force_indent ||
+         (@setting.enable_auto_indent && @inspector.inspect_indent(data.gsub(LINE_HEAD_TOKEN) { aozora_line_head(Regexp.last_match(0)) }))
+        data.gsub!(/^(#{IR::TOKEN_PATTERN}|[^#{AUTO_INDENT_IGNORE_INDENT_CHAR}#{IR::OPEN}])/o) do
+          head = Regexp.last_match(1)
+          rest = Regexp.last_match.post_match
+          next head if head.start_with?(IR::OPEN) && AUTO_INDENT_IGNORE_INDENT_CHAR.include?(aozora_line_head(head))
+
           # 行頭に三点リーダーの代わりに連続中黒（・・・）が来た場合の対策
           # https://github.com/whiteleaf7/narou/issues/35
           # 行頭に中黒１個だけの場合はよくある表現なので字下げしない
-          if $1 == "・" && $'[0] != "・"
+          if head == "・" && rest[0] != "・"
             "・"
           else
-            $1 == " " || $1 == "　" ? "　" : "　#{$1}"
+            head == " " || head == "　" ? "　" : "　#{head}"
           end
         end
       end
