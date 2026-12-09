@@ -7,6 +7,7 @@ require "lib/epub/text_source"
 require "lib/epub/novel_source"
 require "lib/epub/xhtml_writer"
 require "lib/epub/package"
+require "lib/epub/image_store"
 require "lib/epub/plain_text"
 
 module EpubBuilder
@@ -28,23 +29,32 @@ module EpubBuilder
     end
 
     def build(source, epub_path:, text_path: nil)
-      writer = XhtmlWriter.new
-      pages = writer.write(source.body)
       package = Package.new(title: source.title, author: source.author)
+      images = ImageStore.new(package, source.setting.archive_path)
+      writer = XhtmlWriter.new(images: images)
+      pages = writer.write(source.body)
       package.add_css("style/book.css", File.read(CSS_PATH, encoding: "UTF-8"))
       css = ["style/book.css"]
 
+      # 表紙の画像があれば、表紙のページを先頭に置く。表題ページは「表題」として目次に載せる
+      cover_href = source.cover && images.add_cover(source.cover)
+      if cover_href
+        href = package.add_page("cover", title: source.title, css_hrefs: css, body_class: "cover_page",
+                                         body: %(<p><img class="cover" src="../#{CGI.escapeHTML(cover_href)}" alt="表紙" /></p>))
+        package.add_toc("表紙", href)
+      end
       title_href = package.add_page("title", title: source.title, css_hrefs: css, body_class: "title_page",
                                              body: title_page(source))
-      package.add_toc("表紙", title_href)
+      package.add_toc(cover_href ? "表題" : "表紙", title_href)
       pages.each do |page|
-        href = package.add_page(page.id, title: source.title, body: page.body, css_hrefs: css)
+        href = package.add_page(page.id, title: source.title, body: page.body, css_hrefs: css, body_class: page.body_class)
         page.headings.each { |heading| package.add_toc(heading.title, "#{href}##{heading.id}") }
       end
       package.write(epub_path)
       File.write(text_path, PlainText.document(title: source.title, author: source.author, body: source.body)) if text_path
 
-      { epub: epub_path, text: text_path, warnings: source.unknown_chuki.map { |c| "未対応の注記: #{c}" } + writer.warnings }
+      warnings = source.unknown_chuki.map { |c| "未対応の注記: #{c}" } + writer.warnings + images.warnings
+      { epub: epub_path, text: text_path, warnings: warnings }
     end
 
     private

@@ -5,6 +5,7 @@ require "tmpdir"
 require "nokogiri"
 require "lib/cli/commandline"
 require "lib/epub/builder"
+require "lib/epub/image_info"
 
 #
 # golden 20 ケースから EPUB を作り、構造を確かめる（EPUBCheck の代わりの最低限の検査）
@@ -66,7 +67,14 @@ describe EpubBuilder::Builder do
       # manifest の全項目が実在し、XHTML は厳密な XML として読める
       opf_dir = File.dirname(opf_path)
       opf.xpath("//opf:item", ns).each do |item|
-        body = zip.read(File.join(opf_dir, item["href"])).force_encoding(Encoding::UTF_8)
+        body = zip.read(File.join(opf_dir, item["href"]))
+        # 画像は中身の種類が manifest の media-type と合っていること
+        if item["media-type"].start_with?("image/")
+          expect(EpubBuilder::ImageInfo.read(body)&.media_type).to eq item["media-type"]
+          next
+        end
+
+        body.force_encoding(Encoding::UTF_8)
         expect(body).to be_valid_encoding
         expect(body).not_to match(pua)
         Nokogiri::XML(body, &:strict) if item["media-type"].include?("xml")
@@ -91,7 +99,14 @@ describe EpubBuilder::Builder do
 
   it "管理小説から構造の正しい EPUB を作れる" do
     Dir.mktmpdir("narou-epub-novel") do |dir|
-      setting = NovelSetting.create(EpubNovelFixture.write(dir), true, true)
+      # 表紙、行の中の挿絵、単ページの挿絵を入れる（EPUBCheck が画像も読む）
+      first = EpubNovelFixture::SECTIONS[0]
+      body = "#{first["element"]["body"]}\n小さい挿絵［＃挿絵（挿絵/small.png）入る］の行\n［＃挿絵（挿絵/big.png）入る］"
+      sections = [first.merge("element" => first["element"].merge("body" => body)), *EpubNovelFixture::SECTIONS[1..]]
+      EpubNovelFixture.write_png(File.join(dir, "cover.png"), 300, 400)
+      EpubNovelFixture.write_png(File.join(dir, "挿絵", "small.png"), 120, 90)
+      EpubNovelFixture.write_png(File.join(dir, "挿絵", "big.png"), 600, 800)
+      setting = NovelSetting.create(EpubNovelFixture.write(dir, sections: sections), true, true)
       source = EpubBuilder::NovelSource.new(setting).convert
       epub = File.join(@out_dir, "managed_novel.epub")
       text = File.join(@out_dir, "managed_novel.txt")
@@ -99,9 +114,18 @@ describe EpubBuilder::Builder do
 
       expect_valid_epub(epub, pua)
       Zip::File.open(epub) do |zip|
-        nav = zip.glob("**/nav.xhtml").first || zip.glob("**/*nav*").first
-        expect(zip.read(nav.name).force_encoding(Encoding::UTF_8))
-          .to include("第一章　はじまり", "第１話　出会い", "第２話　ＨＴＭＬ", "第二章", "第３話　終わり")
+        expect(zip.read("OEBPS/nav.xhtml").force_encoding(Encoding::UTF_8))
+          .to include("表紙", "表題", "第一章　はじまり", "第１話　出会い", "第２話　ＨＴＭＬ", "第二章", "第３話　終わり")
+        opf = Nokogiri::XML(zip.read("OEBPS/content.opf"))
+        ns = { "opf" => "http://www.idpf.org/2007/opf" }
+        cover = opf.xpath("//opf:item[@properties='cover-image']", ns)
+        expect(cover.size).to eq 1
+        expect(zip.read("OEBPS/#{cover.first["href"]}")).to eq File.binread(File.join(dir, "cover.png"))
+        expect(opf.xpath("//opf:item[starts-with(@media-type, 'image/')]", ns).size).to eq 3
+        expect(opf.at_xpath("//opf:spine/opf:itemref", ns)["idref"]).to eq "cover"
+        pages = zip.glob("OEBPS/text/p*.xhtml").map { |entry| entry.get_input_stream.read.force_encoding(Encoding::UTF_8) }
+        expect(pages.count { |page| page.include?(%(<body class="illust_page">)) }).to eq 1
+        expect(pages.join).to match(%r{<p>小さい挿絵<img class="illust" src="\.\./image/i\d{4}\.png" alt="" /></p>})
       end
       expect(File.read(text, encoding: "UTF-8")).not_to match(pua)
       expect(result[:warnings]).to eq []
