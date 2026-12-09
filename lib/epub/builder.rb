@@ -4,6 +4,7 @@ require "cgi"
 require "lib/core/narou"
 require "lib/epub/ir"
 require "lib/epub/text_source"
+require "lib/epub/novel_source"
 require "lib/epub/xhtml_writer"
 require "lib/epub/package"
 require "lib/epub/plain_text"
@@ -12,13 +13,18 @@ module EpubBuilder
   CSS_PATH = File.join(Narou.preset_dir, "epub", "vertical.css")
 
   #
-  # 試作: テキストファイルから縦書き EPUB を作る
+  # 試作: テキストファイルまたは管理小説から縦書き EPUB を作る
   #
   # 戻り値は { epub:, text:, warnings: }。CLI にはまだつないでいない。
   #
   class Builder
     def self.build_from_text_file(path, epub_path:, text_path: nil)
       new.build(TextSource.convert_file(path), epub_path: epub_path, text_path: text_path)
+    end
+
+    # target は小説の ID・URL・タイトルなど、NovelSetting.load が受け付けるもの
+    def self.build_from_novel(target, epub_path:, text_path: nil)
+      new.build(NovelSource.convert_novel(target), epub_path: epub_path, text_path: text_path)
     end
 
     def build(source, epub_path:, text_path: nil)
