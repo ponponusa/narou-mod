@@ -391,9 +391,44 @@ module Command
       return "--ignore-force・--ignore-defaultの指定" if @options["ignore-force"] || @options["ignore-default"]
 
       archive_path = Downloader.get_novel_data_dir_by_target(@novel_data["id"])
-      return "converter.rbの使用" if archive_path && File.exist?(File.join(archive_path, "converter.rb"))
+      return "編集したconverter.rbの使用" if archive_path && customized_converter_rb?(File.join(archive_path, "converter.rb"))
+      return "出力ファイル名の拡張子" if builtin_epub_path == @converted_txt_path
 
       nil
+    end
+
+    #
+    # 小説フォルダの converter.rb が、ダウンロード時に作られたひな形から書き換えられているか
+    #
+    # ひな形（template/converter.rb.erb）はダウンロード時に必ず作られるので、ファイルがあるだけでは
+    # カスタマイズとはみなさない。空行とコメントを除いたコードがひな形と違うときだけ true を返す
+    #
+    def customized_converter_rb?(converter_path)
+      return false unless File.exist?(converter_path)
+
+      template_path = [Narou.root_dir, Narou.script_dir].compact
+                                                        .map { |dir| dir.join("template", "converter.rb.erb") }
+                                                        .find(&:exist?)
+      return true unless template_path
+
+      converter_code_lines(File.read(converter_path, encoding: "UTF-8")) !=
+        converter_code_lines(File.read(template_path, encoding: "UTF-8"))
+    rescue StandardError
+      true
+    end
+
+    def converter_code_lines(source)
+      source.delete_prefix("\uFEFF").each_line.map(&:strip).reject do |line|
+        line.empty? || line.start_with?("#", "<%")
+      end
+    end
+
+    #
+    # 内蔵の生成で作る EPUB の出力先。変換したテキストファイルの拡張子（大文字や .txt 以外も）を差し替える
+    #
+    def builtin_epub_path
+      ext = @device&.kobo? ? @device.ebook_file_ext : ".epub"
+      @converted_txt_path.delete_suffix(File.extname(@converted_txt_path)) + ext
     end
 
     #
@@ -404,7 +439,7 @@ module Command
     #
     def convert_novel_to_epub_by_builtin(dc_subjects, no_cleanup_txt)
       require "lib/epub/builder"
-      epub_path = @converted_txt_path.sub(/\.txt$/, @device&.kobo? ? @device.ebook_file_ext : ".epub")
+      epub_path = builtin_epub_path
       $stdout2.puts "内蔵の生成でEPUBに変換しています（試験中）"
       result = EpubBuilder::Builder.build_from_novel(@novel_data["id"], epub_path: epub_path, subjects: dc_subjects || [])
       result[:warnings].uniq.each { |warning| $stdout2.puts warning }

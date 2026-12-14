@@ -482,7 +482,7 @@ module Command
         "convert.ebook-engine" => {
           type: :select,
           help: "EPUBを作る方法を選ぶ。未設定時はaozoraepub3\n" \
-                "      builtin（試験中）はAozoraEpub3を使わずに作る。横書き・Kindle用・分割変換・converter.rbを使う小説と\n" \
+                "      builtin（試験中）はAozoraEpub3を使わずに作る。横書き・Kindle用・分割変換・編集したconverter.rbを使う小説と\n" \
                 "      テキストファイルの変換は、これまでどおりAozoraEpub3で作る",
           select_keys: %w(aozoraepub3 builtin),
           select_summaries: %w(AozoraEpub3で作る 内蔵の生成で作る（試験中）),

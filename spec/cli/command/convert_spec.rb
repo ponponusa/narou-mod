@@ -80,7 +80,18 @@ RSpec.describe Command::Convert do
       "Kindle用の変換" => -> { command.device = double("device", kobo?: false, kindle?: true) },
       "分割変換（slice_size）" => -> { command.instance_variable_set(:@converted_txt_count, 2) },
       "--ignore-force・--ignore-defaultの指定" => -> { options["ignore-force"] = true },
-      "converter.rbの使用" => -> { File.write(File.join(archive_dir, "converter.rb"), "") },
+      "編集したconverter.rbの使用" => lambda {
+        File.write(File.join(archive_dir, "converter.rb"), <<~RUBY)
+          converter do
+            def after(io, text_type)
+              super
+              io.string.gsub!("A", "B")
+              io
+            end
+          end
+        RUBY
+      },
+      "出力ファイル名の拡張子" => -> { command.instance_variable_set(:@converted_txt_path, File.join(archive_dir, "book.epub")) },
     }.each do |reason, arrange|
       it "#{reason}は AozoraEpub3 に戻す" do
         instance_exec(&arrange)
@@ -88,6 +99,22 @@ RSpec.describe Command::Convert do
         expect(EpubBuilder::Builder).not_to have_received(:build_from_novel)
         expect(output.string).to include("#{reason}のため、AozoraEpub3でEPUBを作ります")
       end
+    end
+
+    it "ダウンロード時に作られたままの converter.rb なら内蔵の生成を使う" do
+      template = Narou.script_dir.join("template", "converter.rb.erb").read(encoding: "UTF-8")
+      generated = template.lines.reject { |line| line.start_with?("<%") }.join
+      generated = generated.sub("# サンプル１", "#サンプル１").gsub("\n", "\r\n")
+      File.write(File.join(archive_dir, "converter.rb"), generated)
+      expect(convert).to eq File.join(archive_dir, "[作者] 題名.epub")
+      expect(EpubBuilder::Builder).to have_received(:build_from_novel)
+    end
+
+    it "テキストファイルの拡張子が .txt 以外でも、EPUB は別のパスに作る" do
+      command.instance_variable_set(:@converted_txt_path, File.join(archive_dir, "book.TXT"))
+      expect(convert).to eq File.join(archive_dir, "book.epub")
+      expect(EpubBuilder::Builder).to have_received(:build_from_novel)
+        .with(7, epub_path: File.join(archive_dir, "book.epub"), subjects: [])
     end
 
     it "内蔵の生成が失敗したら AozoraEpub3 で作り直す" do
