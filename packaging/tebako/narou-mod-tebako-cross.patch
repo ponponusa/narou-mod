@@ -1,6 +1,6 @@
 diff -ruN a/bin/narou-mod b/bin/narou-mod
---- a/bin/narou-mod	2026-12-09 09:57:55.000000000 +0000
-+++ b/bin/narou-mod	2026-12-14 00:17:26.006260717 +0000
+--- a/bin/narou-mod	2026-12-14 00:57:46.465836453 +0000
++++ b/bin/narou-mod	2026-12-14 00:57:46.467131012 +0000
 @@ -40,6 +40,8 @@
      # 念のためWindows系のプラットフォームではないことを確認しておく
      is_windows = Gem.win_platform? rescue (/mswin|mingw|cygwin|bccwin|wince|emx/ =~ RUBY_PLATFORM)
@@ -21,8 +21,8 @@ diff -ruN a/bin/narou-mod b/bin/narou-mod
    require "lib/loading/bootstrap"
    Narou::Bootstrap.run(script_dir, ARGV)
 diff -ruN a/lib/cli/command/update/scheduler.rb b/lib/cli/command/update/scheduler.rb
---- a/lib/cli/command/update/scheduler.rb	2026-12-09 09:57:55.000000000 +0000
-+++ b/lib/cli/command/update/scheduler.rb	2026-12-14 00:17:26.006434750 +0000
+--- a/lib/cli/command/update/scheduler.rb	2026-12-14 00:57:46.472990296 +0000
++++ b/lib/cli/command/update/scheduler.rb	2026-12-14 00:57:46.474352052 +0000
 @@ -170,7 +170,8 @@
              puts "自動アップデートをキューに追加しました"
            else
@@ -34,21 +34,31 @@ diff -ruN a/lib/cli/command/update/scheduler.rb b/lib/cli/command/update/schedul
              puts "自動アップデートを開始しました（プロセスID: #{pid}）"
            end
 diff -ruN a/lib/cli/command/web.rb b/lib/cli/command/web.rb
---- a/lib/cli/command/web.rb	2026-12-09 09:57:55.000000000 +0000
-+++ b/lib/cli/command/web.rb	2026-12-14 00:17:26.006551210 +0000
-@@ -106,7 +106,8 @@
+--- a/lib/cli/command/web.rb	2026-12-14 00:57:46.479901144 +0000
++++ b/lib/cli/command/web.rb	2026-12-14 00:57:46.481184642 +0000
+@@ -67,6 +67,7 @@
+ 
+       # --internal-boot オプションの処理（外部ループからの内部実行用）
+       if argv.include?("--internal-boot")
++        $stdout.sync = true # [tebako試作] 子プロセスが異常終了しても出力を残す
+         argv.delete("--internal-boot")
+         @rebooted = !!argv.delete("--reboot")
+         super
+@@ -106,7 +107,10 @@
  
          begin
            loop do
 -            system(RbConfig.ruby, "-x", $0, "web", *argv)
 +            require "lib/loading/self_command"
 +            system(*Narou::SelfCommand.argv, "web", *argv) # [tebako試作]
++            # [tebako試作] 子プロセスが黙って終わったときの手がかり
++            warn "[tebako試作] web の子プロセスが終了しました: #{$?.inspect} #{Narou::SelfCommand.argv.drop(1).inspect}" if Narou::SelfCommand.tebako? && !$?.success?
              break unless $?.exitstatus == Narou::EXIT_REQUEST_REBOOT
  
              argv = argv_copy.dup
 diff -ruN a/lib/cli/command/web_legacy.rb b/lib/cli/command/web_legacy.rb
---- a/lib/cli/command/web_legacy.rb	2026-12-09 09:57:55.000000000 +0000
-+++ b/lib/cli/command/web_legacy.rb	2026-12-14 00:17:26.006650840 +0000
+--- a/lib/cli/command/web_legacy.rb	2026-12-14 00:57:46.487195607 +0000
++++ b/lib/cli/command/web_legacy.rb	2026-12-14 00:57:46.488542312 +0000
 @@ -154,7 +154,8 @@
          kill_threads
          begin
@@ -61,7 +71,7 @@ diff -ruN a/lib/cli/command/web_legacy.rb b/lib/cli/command/web_legacy.rb
              argv.push("--no-browser", "--reboot")
 diff -ruN a/lib/loading/self_command.rb b/lib/loading/self_command.rb
 --- a/lib/loading/self_command.rb	1970-01-01 00:00:00.000000000 +0000
-+++ b/lib/loading/self_command.rb	2026-12-14 00:17:37.418150008 +0000
++++ b/lib/loading/self_command.rb	2026-12-14 00:57:46.494008013 +0000
 @@ -0,0 +1,99 @@
 +# frozen_string_literal: true
 +
@@ -163,8 +173,8 @@ diff -ruN a/lib/loading/self_command.rb b/lib/loading/self_command.rb
 +  end
 +end
 diff -ruN a/lib/web/server/helpers.rb b/lib/web/server/helpers.rb
---- a/lib/web/server/helpers.rb	2026-12-09 09:57:55.000000000 +0000
-+++ b/lib/web/server/helpers.rb	2026-12-14 00:17:37.434895531 +0000
+--- a/lib/web/server/helpers.rb	2026-12-14 00:57:46.499167972 +0000
++++ b/lib/web/server/helpers.rb	2026-12-14 00:57:46.500465493 +0000
 @@ -36,7 +36,8 @@
    #
    def build_ruby_version
