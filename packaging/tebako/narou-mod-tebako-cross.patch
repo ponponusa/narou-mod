@@ -1,0 +1,177 @@
+diff -ruN a/bin/narou-mod b/bin/narou-mod
+--- a/bin/narou-mod	2026-12-09 09:57:55.000000000 +0000
++++ b/bin/narou-mod	2026-12-14 00:17:26.006260717 +0000
+@@ -40,6 +40,8 @@
+     # 念のためWindows系のプラットフォームではないことを確認しておく
+     is_windows = Gem.win_platform? rescue (/mswin|mingw|cygwin|bccwin|wince|emx/ =~ RUBY_PLATFORM)
+     unless is_windows
++      # [tebako試作] bootsnap のロードパスキャッシュより先に json を有効化しておく
++      require "json"
+       require "bootsnap"
+       require "tmpdir"
+       Bootsnap.setup(
+@@ -63,6 +65,9 @@
+   # gem からインストールされた場合: 共通起動ロジックを実行
+   script_dir = File.expand_path("..", __dir__)
+   $LOAD_PATH.unshift(script_dir) unless $LOAD_PATH.include?(script_dir)
++  # [tebako試作] gem の require_paths(lib) 相当。gem 活性化が無い環境では自前で追加する
++  lib_dir = File.join(script_dir, "lib")
++  $LOAD_PATH.push(lib_dir) unless $LOAD_PATH.include?(lib_dir)
+ 
+   require "lib/loading/bootstrap"
+   Narou::Bootstrap.run(script_dir, ARGV)
+diff -ruN a/lib/cli/command/update/scheduler.rb b/lib/cli/command/update/scheduler.rb
+--- a/lib/cli/command/update/scheduler.rb	2026-12-09 09:57:55.000000000 +0000
++++ b/lib/cli/command/update/scheduler.rb	2026-12-14 00:17:26.006434750 +0000
+@@ -170,7 +170,8 @@
+             puts "自動アップデートをキューに追加しました"
+           else
+             # フォールバック：別プロセスで実行
+-            pid = Process.spawn("narou", "update")
++            require "lib/loading/self_command"
++            pid = Process.spawn(*Narou::SelfCommand.argv, "update") # [tebako試作]
+             Process.detach(pid)
+             puts "自動アップデートを開始しました（プロセスID: #{pid}）"
+           end
+diff -ruN a/lib/cli/command/web.rb b/lib/cli/command/web.rb
+--- a/lib/cli/command/web.rb	2026-12-09 09:57:55.000000000 +0000
++++ b/lib/cli/command/web.rb	2026-12-14 00:17:26.006551210 +0000
+@@ -106,7 +106,8 @@
+ 
+         begin
+           loop do
+-            system(RbConfig.ruby, "-x", $0, "web", *argv)
++            require "lib/loading/self_command"
++            system(*Narou::SelfCommand.argv, "web", *argv) # [tebako試作]
+             break unless $?.exitstatus == Narou::EXIT_REQUEST_REBOOT
+ 
+             argv = argv_copy.dup
+diff -ruN a/lib/cli/command/web_legacy.rb b/lib/cli/command/web_legacy.rb
+--- a/lib/cli/command/web_legacy.rb	2026-12-09 09:57:55.000000000 +0000
++++ b/lib/cli/command/web_legacy.rb	2026-12-14 00:17:26.006650840 +0000
+@@ -154,7 +154,8 @@
+         kill_threads
+         begin
+           loop do
+-            system(RbConfig.ruby, "-x", $0, "web", *argv)
++            require "lib/loading/self_command"
++            system(*Narou::SelfCommand.argv, "web", *argv) # [tebako試作]
+             break unless $?.exitstatus == Narou::EXIT_REQUEST_REBOOT
+             argv = argv_copy.dup
+             argv.push("--no-browser", "--reboot")
+diff -ruN a/lib/loading/self_command.rb b/lib/loading/self_command.rb
+--- a/lib/loading/self_command.rb	1970-01-01 00:00:00.000000000 +0000
++++ b/lib/loading/self_command.rb	2026-12-14 00:17:37.418150008 +0000
+@@ -0,0 +1,99 @@
++# frozen_string_literal: true
++
++require "rbconfig"
++
++module Narou
++  #
++  # [tebako試作] 自分自身を子プロセスとして起動するためのコマンドを返す。
++  #
++  # tebako でパッケージした単一バイナリの中では RbConfig.ruby が仮想 FS 内の
++  # パスになり、ホスト側から exec できない（Linux では exit 127）。
++  # その場合はパッケージ本体（実行ファイル）をそのまま起動し直す。
++  #
++  # 仮想 FS のルートは OS ごとに異なる（tebako-driver の既定値）:
++  #   Linux / macOS: /__tfs__
++  #   Windows:       A:/t （ドライブ文字は TEBAKO_VFS_DRIVE で変わりうる）
++  # ※ macOS / Windows の値は tebako のソースから読んだもので、実機では未確認。
++  #
++  module SelfCommand
++    module_function
++
++    POSIX_ROOT = "/__tfs__"
++
++    def windows?
++      Gem.win_platform?
++    rescue StandardError
++      /mswin|mingw|cygwin/.match?(RUBY_PLATFORM)
++    end
++
++    # 仮想 FS のルート（パッケージ外なら nil）
++    def vfs_root
++      ruby = RbConfig.ruby.tr("\\", "/")
++      return POSIX_ROOT if ruby.start_with?("#{POSIX_ROOT}/")
++
++      if windows?
++        drive = ENV["TEBAKO_VFS_DRIVE"].to_s.tr("\\", "/").sub(%r{/+\z}, "")
++        drive = "A:" if drive.empty?
++        root = "#{drive}/t"
++        return root if ruby.downcase.start_with?("#{root.downcase}/")
++      end
++      nil
++    end
++
++    def tebako?
++      !vfs_root.nil?
++    end
++
++    # tebako パッケージの実行ファイルのホスト側パス（tebako 外なら nil）
++    #
++    # TEBAKO_TFS_MOUNTS は "image[:slot]:mount,..." 形式。Windows では image に
++    # "C:\..." のコロンが、mount に "A:/t" のコロンが入りうるので、末尾から
++    # コロン区切りを一つずつ外しながら、実在するファイルになる位置を探す。
++    def tebako_package
++      return nil unless tebako?
++
++      ENV["TEBAKO_TFS_MOUNTS"].to_s.split(",").each do |entry|
++        candidate = entry
++        while (idx = candidate.rindex(":"))
++          candidate = candidate[0, idx]
++          break if candidate.empty?
++          next if candidate.downcase.end_with?(".tfs")
++          return candidate if File.file?(candidate)
++        end
++      end
++      nil
++    end
++
++    # 親プロセスから引き継ぐとブートが壊れる tebako の内部環境変数
++    # （利用者が設定する TEBAKO_HOME などは残す）
++    KEEP_TEBAKO_ENV = %w[TEBAKO_HOME TEBAKO_OFFLINE TEBAKO_NO_PROGRESS TEBAKO_EXTRA_CA
++                         TEBAKO_RUNTIME_MIRROR TEBAKO_JAIL].freeze
++
++    # 子へ引き継がない動的リンカ注入（Linux: LD_PRELOAD, macOS: DYLD_INSERT_LIBRARIES）
++    PRELOAD_ENV = %w[LD_PRELOAD DYLD_INSERT_LIBRARIES].freeze
++
++    def child_env
++      return {} unless tebako?
++
++      env = {}
++      ENV.each_key do |key|
++        next unless key.start_with?("TEBAKO_") && !KEEP_TEBAKO_ENV.include?(key)
++
++        env[key] = nil
++      end
++      PRELOAD_ENV.each do |key|
++        env[key] = nil if ENV[key].to_s.include?("tfs")
++      end
++      env
++    end
++
++    # 自分自身を起動する argv の先頭部分（先頭に環境変数の Hash を含む）
++    def argv
++      if (package = tebako_package)
++        [child_env, package]
++      else
++        [RbConfig.ruby, "-x", $0]
++      end
++    end
++  end
++end
+diff -ruN a/lib/web/server/helpers.rb b/lib/web/server/helpers.rb
+--- a/lib/web/server/helpers.rb	2026-12-09 09:57:55.000000000 +0000
++++ b/lib/web/server/helpers.rb	2026-12-14 00:17:37.434895531 +0000
+@@ -36,7 +36,8 @@
+   #
+   def build_ruby_version
+ 
+-    `"#{RbConfig.ruby}" -v`.strip
++    require "lib/loading/self_command"
++    Narou::SelfCommand.tebako? ? RUBY_DESCRIPTION : `"#{RbConfig.ruby}" -v`.strip # [tebako試作]
+   rescue
+     config = RbConfig::CONFIG
+     "ruby #{RUBY_VERSION}p#{config["PATCHLEVEL"]} [#{RUBY_PLATFORM}]"
