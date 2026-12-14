@@ -71,7 +71,8 @@ summary "- convert (text): OK"
 # server-bind が未設定だと PC のプライベート IP で待ち受ける（LAN から開ける既定動作）。
 # ランナーでは 127.0.0.1 に固定して確かめる（setting コマンドの確認も兼ねる）。
 "$BIN" setting server-bind=127.0.0.1
-"$BIN" web -n -p "$PORT" --verbose --backtrace --log-file "$WORK/web-app.log" > web.log 2>&1 &
+# --log-file は付けない（Windows では子プロセスの STDOUT 付け替えが EACCES になる。tebako と別の既存の問題）
+"$BIN" web -n -p "$PORT" --verbose --backtrace > web.log 2>&1 &
 if wait_http "http://127.0.0.1:$PORT/" 90; then
   curl -fsS "http://127.0.0.1:$PORT/api/list" | head -c 300; echo
   summary "- web (Astro UI + /api/list): OK"
