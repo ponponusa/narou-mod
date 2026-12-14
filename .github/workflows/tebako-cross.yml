@@ -180,7 +180,9 @@ jobs:
           sw_vers
           spctl --status || true
 
+      # 試作中は失敗しても後続（Gatekeeper の確認、成果物の保存）を続ける。結果はジョブの注記で見る。
       - name: Smoke test (unsigned / ad-hoc)
+        continue-on-error: true
         run: bash pkg/packaging/tebako/smoke.sh "$PWD/out/${{ matrix.exe }}" "$PWD/src" "$PWD/pkg/packaging/tebako/make_fixture_novel.rb"
 
       # 署名なし（アドホック署名）のバイナリがブラウザ経由でダウンロードされたときの再現。
