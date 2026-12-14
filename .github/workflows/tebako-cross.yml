@@ -1,0 +1,279 @@
+# narou-mod 4.0 を tebako v2 で macOS (arm64 / x64) と Windows (x64) の単一バイナリにする試作ワークフロー。
+#
+# 置き方（案）:
+#   - このファイルを .github/workflows/tebako-cross.yml に置く
+#   - 同じブランチの packaging/tebako/ に次のファイルを置く
+#       Gemfile.tebako.cross / Gemfile.lock.tebako.cross / narou-mod-tebako-cross.patch
+#       narou-mod.entitlements / smoke.sh / make_fixture_novel.rb
+#   - 手動実行（workflow_dispatch）と、試作ブランチ chore/tebako-cross-prototype への push で動く。
+#     （workflow_dispatch は既定ブランチにファイルが無いと押せないため、試作中は push でも動かす）
+#
+# 中身:
+#   1. ビルド対象の narou-mod（既定 4.0.0-dev）を src/ に取り出し、frontend をビルド
+#   2. git archive で stage/ を作り、gemspec を外して Gemfile を差し替え、パッチを当てる
+#   3. tebako press（self-contained = fat）
+#   4. version / init / convert（ネット不要の合成小説）/ web を動かして確かめる
+#   5. macOS は「アドホック署名のまま」と「Developer ID 署名＋公証」（任意）の両方を試す
+#
+# 注意: どの OS の tebako も、その OS 上でしか press できない（クロスビルドの指定が無い）。
+#       そのため 3 つのランナーで別々にビルドする。この環境では一度も実行していない案。
+
+name: tebako cross build (prototype)
+
+on:
+  push:
+    branches: [chore/tebako-cross-prototype]
+    paths:
+      - .github/workflows/tebako-cross.yml
+      - packaging/tebako/**
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "ビルドする narou-mod のブランチ / タグ / コミット"
+        default: "4.0.0-dev"
+      tebako_version:
+        description: "tebako CLI のリリース（Linux 試作は 2.8.100）"
+        default: "2.8.100"
+      ruby_version:
+        description: "tebako ランタイムの Ruby（Linux 試作は 4.0.9）"
+        default: "4.0.9"
+      sign_macos:
+        description: "macOS 版を Developer ID で署名・公証する（Secrets が必要）"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  press:
+    name: press (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15            # Apple Silicon
+            platform: macos-arm64
+            tool: macos-arm64
+            exe: narou-mod
+          - os: macos-15-intel      # x86_64（GitHub は 2027 年秋の macOS 15 イメージ廃止で x64 Mac をやめる予定）
+            platform: macos-x86_64
+            tool: macos-x86_64
+            exe: narou-mod
+          - os: windows-latest
+            platform: windows-ucrt64
+            tool: windows-ucrt64
+            exe: narou-mod.exe
+    env:
+      TEBAKO_VERSION: ${{ inputs.tebako_version || '2.8.100' }}
+      RUBY_RUNTIME: ${{ inputs.ruby_version || '4.0.9' }}
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout packaging files
+        uses: actions/checkout@v4
+        with:
+          path: pkg
+
+      - name: Checkout narou-mod source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || '4.0.0-dev' }}
+          path: src
+
+      # Windows: ruby/setup-ruby の DevKit が msys2 の ucrt64 gcc / make と sh を PATH に入れる。
+      # tebako 公式の Rails-on-Windows 検証（rails-windows.yml）と同じ構成。setup-msys2 は使わない。
+      # macOS: 合成小説を作るスクリプトをホスト側で動かすためにだけ使う。
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+
+      - name: Build frontend (Astro)
+        working-directory: src/frontend
+        run: |
+          npm ci
+          npm run build
+
+      # psych / fiddle はソースからビルドされるので libyaml / libffi のヘッダが要る（ランナーに入っていれば何もしない）
+      - name: Native libs (macOS)
+        if: runner.os == 'macOS'
+        run: brew list libyaml >/dev/null 2>&1 || brew install libyaml
+
+      - name: Native libs (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ridk exec pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-libyaml mingw-w64-ucrt-x86_64-libffi
+
+      - name: Stage the app tree
+        run: |
+          set -euo pipefail
+          mkdir -p stage
+          (cd src && git archive HEAD) | tar -x -C stage
+          cp -R src/frontend/dist stage/frontend/dist
+          rm -f stage/narou-mod.gemspec
+          cp pkg/packaging/tebako/Gemfile.tebako.cross stage/Gemfile
+          cp pkg/packaging/tebako/Gemfile.lock.tebako.cross stage/Gemfile.lock
+          (cd stage && git apply -p1 --verbose ../pkg/packaging/tebako/narou-mod-tebako-cross.patch)
+          ls stage
+
+      - name: Fetch tebako CLI (sha256-verified)
+        run: |
+          set -euo pipefail
+          mkdir -p .tools && cd .tools
+          base="https://github.com/tamatebako/tebako/releases/download/v$TEBAKO_VERSION"
+          asset="tebako-$TEBAKO_VERSION-${{ matrix.tool }}"
+          [ "$RUNNER_OS" = "Windows" ] && asset="$asset.exe"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$asset"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/SHA256SUMS"
+          if command -v sha256sum >/dev/null; then
+            grep " $asset\$" SHA256SUMS | sha256sum -c -
+          else
+            grep " $asset\$" SHA256SUMS | shasum -a 256 -c -
+          fi
+          if [ "$RUNNER_OS" = "Windows" ]; then mv "$asset" tebako.exe; else mv "$asset" tebako; chmod +x tebako; fi
+          ./tebako* --version || true
+
+      - name: Press (self-contained)
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            # DevKit の ucrt64 gcc を、ランナー既存の C:\mingw64（msvcrt）より先にする
+            export PATH="$(cygpath "$RI_DEVKIT")/ucrt64/bin:$PATH"
+            gcc --version | head -1
+          fi
+          start=$(date +%s)
+          .tools/tebako${{ runner.os == 'Windows' && '.exe' || '' }} press \
+            -r stage -e bin/narou-mod -o out/narou-mod \
+            -m self-contained -R "$RUBY_RUNTIME"
+          echo "press: $(( $(date +%s) - start ))s"
+          ls -la out
+
+      - name: Size report
+        run: |
+          set -euo pipefail
+          f="out/${{ matrix.exe }}"
+          raw=$(wc -c < "$f")
+          gz=$(gzip -9c "$f" | wc -c)
+          xzs=$( (xz -9c "$f" 2>/dev/null || echo) | wc -c)
+          {
+            echo "### ${{ matrix.platform }}"
+            echo "| raw | gzip -9 | xz -9 |"
+            echo "|---|---|---|"
+            echo "| $((raw/1048576)) MB | $((gz/1048576)) MB | $((xzs/1048576)) MB |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: macOS signature state (ad-hoc by tebako press)
+        if: runner.os == 'macOS'
+        run: |
+          codesign -dvv "out/narou-mod" 2>&1 | sed -n '1,20p'
+          codesign --verify --strict --verbose=2 "out/narou-mod"
+          sw_vers
+          spctl --status || true
+
+      - name: Smoke test (unsigned / ad-hoc)
+        run: bash pkg/packaging/tebako/smoke.sh "$PWD/out/${{ matrix.exe }}" "$PWD/src" "$PWD/pkg/packaging/tebako/make_fixture_novel.rb"
+
+      # 署名なし（アドホック署名）のバイナリがブラウザ経由でダウンロードされたときの再現。
+      # quarantine 属性を付けて起動し、Gatekeeper が止めるかどうかを記録する（止まるのが想定どおり）。
+      - name: Gatekeeper canary (ad-hoc, quarantined)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: |
+          set -u
+          cp out/narou-mod /tmp/narou-mod-quarantined
+          xattr -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" /tmp/narou-mod-quarantined
+          if /tmp/narou-mod-quarantined version; then
+            echo "::warning::quarantine 付きのアドホック署名版が起動した（このランナーでは Gatekeeper の判定が実利用と違う可能性）"
+          else
+            echo "::notice::quarantine 付きのアドホック署名版は起動を拒否された（exit $?）"
+          fi
+          spctl -a -vv -t execute /tmp/narou-mod-quarantined 2>&1 || true
+
+      # ---- 任意: Developer ID 署名 + 公証（sign_macos を true にし、Secrets を設定したときだけ）----
+      # 必要な Secrets:
+      #   APPLE_DEVELOPER_ID_P12 (base64) / APPLE_DEVELOPER_ID_P12_PASSWORD / APPLE_TEAM_ID
+      #   APPLE_ASC_KEY_P8 / APPLE_ASC_KEY_ID / APPLE_ASC_ISSUER_ID（App Store Connect API キー）
+      - name: Sign with Developer ID (hardened runtime)
+        if: runner.os == 'macOS' && inputs.sign_macos == true
+        env:
+          P12: ${{ secrets.APPLE_DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          [ -n "$P12" ] || { echo "::error::APPLE_DEVELOPER_ID_P12 が未設定"; exit 1; }
+          kc="$RUNNER_TEMP/sign.keychain-db"; kcpw="$(uuidgen)"
+          security create-keychain -p "$kcpw" "$kc"
+          security set-keychain-settings -lut 3600 "$kc"
+          security unlock-keychain -p "$kcpw" "$kc"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kcpw" "$kc" >/dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          hash=$(security find-identity -v -p codesigning "$kc" | awk '/Developer ID Application/ {print $2; exit}')
+          [ -n "$hash" ] || { echo "::error::Developer ID Application の証明書が見つからない"; exit 1; }
+          cp out/narou-mod out/narou-mod-signed
+          codesign --force --options runtime --timestamp \
+            --entitlements pkg/packaging/tebako/narou-mod.entitlements \
+            --keychain "$kc" --sign "$hash" out/narou-mod-signed
+          codesign --verify --strict --verbose=2 out/narou-mod-signed
+          codesign -dvv --entitlements - out/narou-mod-signed 2>&1 | sed -n '1,40p'
+          codesign -dvv out/narou-mod-signed 2>&1 | grep -q "TeamIdentifier=$TEAM_ID"
+
+      - name: Notarize
+        if: runner.os == 'macOS' && inputs.sign_macos == true
+        env:
+          ASC_KEY_P8: ${{ secrets.APPLE_ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.APPLE_ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPLE_ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          ditto -c -k --keepParent out/narou-mod-signed "$RUNNER_TEMP/notarize.zip"
+          start=$(date +%s)
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --key "$RUNNER_TEMP/AuthKey.p8" \
+            --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait --timeout 30m | tee "$RUNNER_TEMP/notary.txt"
+          echo "notarize: $(( $(date +%s) - start ))s" >> "$GITHUB_STEP_SUMMARY"
+          grep -q 'status: Accepted' "$RUNNER_TEMP/notary.txt"
+          # Accepted の直後はオンラインのチケットがまだ見えないことがある（tebako の CI でも観測）ので待つ
+          for i in $(seq 1 30); do
+            codesign --verify --strict --check-notarization -R=notarized out/narou-mod-signed && break
+            sleep 10
+          done
+          codesign --verify --strict --check-notarization -R=notarized out/narou-mod-signed
+
+      - name: Smoke test (signed + notarized, quarantined)
+        if: runner.os == 'macOS' && inputs.sign_macos == true
+        run: |
+          set -euo pipefail
+          xattr -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" out/narou-mod-signed
+          bash pkg/packaging/tebako/smoke.sh "$PWD/out/narou-mod-signed" "$PWD/src" "$PWD/pkg/packaging/tebako/make_fixture_novel.rb"
+
+      - name: Package artifact
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            # upload-artifact は実行ビットを落とすので ditto で zip にする
+            ditto -c -k --keepParent out/narou-mod "dist/narou-mod-${{ matrix.platform }}-adhoc.zip"
+            [ -f out/narou-mod-signed ] && ditto -c -k --keepParent out/narou-mod-signed "dist/narou-mod-${{ matrix.platform }}-signed.zip" || true
+          else
+            7z a -tzip "dist/narou-mod-${{ matrix.platform }}.zip" "./out/narou-mod.exe" >/dev/null
+          fi
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: narou-mod-${{ matrix.platform }}
+          path: dist/
+          retention-days: 7

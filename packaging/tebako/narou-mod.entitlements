@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- nokogiri / ffi / puma などの .bundle は仮想 FS から署名なしで展開されて dlopen される。
+	     Hardened Runtime ではこれが無いと読み込みを拒否される（tebako spec 31 §1.4 / §3）。 -->
+	<key>com.apple.security.cs.disable-library-validation</key>
+	<true/>
+	<!-- YJIT を有効にして配る場合だけ、次の2行を足す（arm64 の MAP_JIT）。
+	<key>com.apple.security.cs.allow-jit</key>
+	<true/>
+	-->
+</dict>
+</plist>

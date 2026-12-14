@@ -1,0 +1,40 @@
+# tebako prototype (cross-platform): runtime deps expanded from narou-mod.gemspec
+# Linux 版の Gemfile.tebako に、OS 固有の gem を platforms 指定で加えたもの
+source "https://rubygems.org"
+
+gem "activesupport",      "~> 8.0",  ">= 8.1.4"
+gem "diff-lcs",           "~> 1.6",  ">= 1.6.2"
+gem "memoist",            "~> 0.16.2"
+gem "systemu",            "~> 2.6",  ">= 2.6.5"
+gem "termcolorlight",     "~> 1.0",  ">= 1.1.1"
+gem "nokogiri",           "~> 1.19"
+gem "rubyzip",            "~> 3.2",  ">= 3.2.0"
+gem "mail",               "~> 2.9",  ">= 2.9.0"
+gem "pony",               "~> 1",    ">= 1.13"
+gem "puma",               "~> 8.0"
+gem "rack",               ">= 3.0",  "< 4"
+gem "rack-session",       "~> 2.1",  ">= 2.1.1"
+gem "rackup",             "~> 2.1"
+gem "sinatra",            "~> 4.2",  ">= 4.2.0"
+gem "sinatra-contrib",    "~> 4.2",  ">= 4.2.0"
+gem "erubi",              "~> 1.13.1"
+gem "haml",               ">= 5.2.2", "< 6"
+gem "sass-embedded",      "~> 1.93", ">= 1.93.2"
+gem "tilt",               "~> 2.7"
+gem "tty-box",            "~> 0.7"
+gem "tty-markdown",       "~> 0.7"
+gem "tty-spinner",        "~> 0.9"
+gem "ffi",                "~> 1.17", ">= 1.17.2"
+gem "fiddle",             "~> 1.0"
+gem "csv",                "~> 3.3"
+gem "nkf",                "~> 0.3.0"
+gem "ostruct",            "~> 0.6.3"
+gem "psych",              "~> 5.2"
+gem "rexml",              "~> 3.4"
+gem "open_uri_redirections", "~> 0.2", ">= 0.2.1"
+gem "parallel",              "~> 2.3"
+gem "unicode-display_width", ">= 1.5", "< 3.0"
+# bootsnap は Windows では bin/narou-mod が読み込まない（mingw では入れない）
+gem "bootsnap", "~> 1.18", ">= 1.18.6", platforms: :ruby
+# Windows の電子書籍端末操作（lib/ebook/device/library/windows.rb）で使う
+gem "win32ole", "~> 1.9", platforms: :windows
