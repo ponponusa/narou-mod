@@ -40,6 +40,7 @@ diagnose_web() { # ポート, ログファイル
   fi
   echo "----- curl localhost"; curl -sS -m 5 -o /dev/null -w "%{http_code}\n" "http://localhost:$port/" || true
   echo "----- .narou"; ls -la "$WORK/.narou" || true
+  echo "----- narou-mod trace（直近のエラーログ）"; (cd "$WORK" && "$BIN" trace 2>&1 | tail -40) || true
 }
 
 summary "#### smoke: $(basename "$BIN")"
@@ -70,7 +71,7 @@ summary "- convert (text): OK"
 # server-bind が未設定だと PC のプライベート IP で待ち受ける（LAN から開ける既定動作）。
 # ランナーでは 127.0.0.1 に固定して確かめる（setting コマンドの確認も兼ねる）。
 "$BIN" setting server-bind=127.0.0.1
-"$BIN" web -n -p "$PORT" --verbose --log-file "$WORK/web-app.log" > web.log 2>&1 &
+"$BIN" web -n -p "$PORT" --verbose --backtrace --log-file "$WORK/web-app.log" > web.log 2>&1 &
 if wait_http "http://127.0.0.1:$PORT/" 90; then
   curl -fsS "http://127.0.0.1:$PORT/api/list" | head -c 300; echo
   summary "- web (Astro UI + /api/list): OK"
@@ -79,6 +80,15 @@ else
   diagnose_web "$PORT" web.log
   stop_server
   summary "- web: NG（90秒以内に応答なし）"
+  # 子プロセスに渡る引数と同じ並びで直接起動してみる（引数の違いによるものかを見る）
+  "$BIN" web --port "$((PORT + 3))" --no-browser --internal-boot > web_childargs.log 2>&1 &
+  if wait_http "http://127.0.0.1:$((PORT + 3))/" 60; then
+    summary "- web（子と同じ引数で直接起動）: OK"
+  else
+    diagnose_web "$((PORT + 3))" web_childargs.log
+    summary "- web（子と同じ引数で直接起動）: NG"
+  fi
+  stop_server
   # 自己起動を通さず、子プロセス側の処理（--internal-boot）を直接動かして切り分ける
   "$BIN" web --internal-boot -n -p "$((PORT + 2))" --verbose > web_direct.log 2>&1 &
   if wait_http "http://127.0.0.1:$((PORT + 2))/" 90; then
