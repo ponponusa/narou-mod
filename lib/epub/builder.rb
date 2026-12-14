@@ -16,20 +16,21 @@ module EpubBuilder
   #
   # 試作: テキストファイルまたは管理小説から縦書き EPUB を作る
   #
-  # 戻り値は { epub:, text:, warnings: }。CLI にはまだつないでいない。
+  # 戻り値は { epub:, text:, warnings: }。convert からは設定 convert.ebook-engine=builtin のときに使う。
+  # subjects は dc:subject に書くタグ
   #
   class Builder
-    def self.build_from_text_file(path, epub_path:, text_path: nil)
-      new.build(TextSource.convert_file(path), epub_path: epub_path, text_path: text_path)
+    def self.build_from_text_file(path, epub_path:, text_path: nil, subjects: [])
+      new.build(TextSource.convert_file(path), epub_path: epub_path, text_path: text_path, subjects: subjects)
     end
 
     # target は小説の ID・URL・タイトルなど、NovelSetting.load が受け付けるもの
-    def self.build_from_novel(target, epub_path:, text_path: nil)
-      new.build(NovelSource.convert_novel(target), epub_path: epub_path, text_path: text_path)
+    def self.build_from_novel(target, epub_path:, text_path: nil, subjects: [])
+      new.build(NovelSource.convert_novel(target), epub_path: epub_path, text_path: text_path, subjects: subjects)
     end
 
-    def build(source, epub_path:, text_path: nil)
-      package = Package.new(title: source.title, author: source.author)
+    def build(source, epub_path:, text_path: nil, subjects: [])
+      package = Package.new(title: source.title, author: source.author, subjects: subjects)
       images = ImageStore.new(package, source.setting.archive_path)
       writer = XhtmlWriter.new(images: images)
       pages = writer.write(source.body)

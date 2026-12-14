@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### ✨ 新機能
+
+- **AozoraEpub3 を使わずに EPUB を作る生成を試せる設定 `convert.ebook-engine` を追加（試験中）**
+  - `narou-mod setting convert.ebook-engine=builtin` で、管理小説の EPUB を内蔵の生成で作ります。未設定または `aozoraepub3` ならこれまでどおり AozoraEpub3 で作ります。
+  - 横書き、Kindle 用、`slice_size` による分割変換、ダウンロード時のひな形から書き換えた `converter.rb` を使う小説、`--ignore-force`・`--ignore-default` の指定、テキストファイルの変換は、まだ内蔵の生成に対応していないため AozoraEpub3 で作ります。内蔵の生成でエラーになった場合も AozoraEpub3 で作り直します。
+  - タグの埋め込み（`convert.add-dc-subject-to-epub`）と Kobo 用の拡張子に対応しています。区切り線や柱などテンプレートの一部の注記と、濁点フォントにはまだ対応していません。
+
 ### 🔧 メンテナンス
 
 - **バックエンドの依存 gem を更新**

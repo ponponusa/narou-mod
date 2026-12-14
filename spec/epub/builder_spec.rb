@@ -131,4 +131,18 @@ describe EpubBuilder::Builder do
       expect(result[:warnings]).to eq []
     end
   end
+
+  it "タグを dc:subject として OPF に書く（空のタグは書かない）" do
+    path = cases.first
+    name = File.join(File.basename(File.dirname(path)), File.basename(path))
+    epub = File.join(@out_dir, "subjects.epub")
+    described_class.build_from_text_file(name, epub_path: epub, subjects: ["異世界", " ", "R15 & <残酷>"])
+
+    expect_valid_epub(epub, pua)
+    Zip::File.open(epub) do |zip|
+      opf = Nokogiri::XML(zip.read("OEBPS/content.opf"), &:strict)
+      subjects = opf.xpath("//dc:subject", "dc" => "http://purl.org/dc/elements/1.1/").map(&:text)
+      expect(subjects).to eq ["異世界", "R15 & <残酷>"]
+    end
+  end
 end

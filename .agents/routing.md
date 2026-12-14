@@ -21,7 +21,7 @@ Use this file to choose only the additional context needed for the current task.
 ## Detected Tests
 
 - `frontend/e2e/` — 5 files: 3 `*.spec.ts`, 2 other `*.ts`
-- `spec/` — 77 files: 68 `*_spec.rb`, 1 `*_test.rb`, 8 other `*.rb`
+- `spec/` — 78 files: 69 `*_spec.rb`, 1 `*_test.rb`, 8 other `*.rb`
 
 ## Missing Context Rule
 
