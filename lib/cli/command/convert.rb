@@ -266,6 +266,7 @@ module Command
       end
       return unless res
       array_of_converted_txt_path = res[:converted_txt_paths]
+      @converted_txt_count = array_of_converted_txt_path.size
       ebook_file = nil
       array_of_converted_txt_path.each do |converted_txt_path|
         @converted_txt_path = converted_txt_path
@@ -346,7 +347,16 @@ module Command
       # EPUB生成（dc:subject 挿入を含む）
       # ZIPも生成する場合(cleanup_tempの影響を避けるため)は一旦txtのクリーンアップを抑止
       no_cleanup_txt = (@argument_target_type == :file) || @options["make-zip"]
-      ebook_path = NovelConverter.convert_txt_to_ebook_file(@converted_txt_path, {
+      ebook_path = nil
+      if @options["ebook-engine"] == "builtin" && !@options["no-epub"]
+        reason = builtin_ebook_engine_fallback_reason
+        if reason
+          $stdout2.puts "#{reason}のため、AozoraEpub3でEPUBを作ります"
+        else
+          ebook_path = convert_novel_to_epub_by_builtin(dc_subjects, no_cleanup_txt)
+        end
+      end
+      ebook_path ||= NovelConverter.convert_txt_to_ebook_file(@converted_txt_path, {
         use_dakuten_font: @use_dakuten_font,
         device: @device,
         verbose: @options["verbose"],
@@ -368,6 +378,45 @@ module Command
         end
       end
       ebook_path
+    end
+
+    #
+    # 内蔵の EPUB 生成（convert.ebook-engine=builtin）がまだ扱えない変換なら、その理由を返す
+    #
+    def builtin_ebook_engine_fallback_reason
+      return "テキストファイルの変換" unless @novel_data
+      return "横書きの設定" if @options["yokogaki"]
+      return "Kindle用の変換" if @device&.kindle?
+      return "分割変換（slice_size）" if @converted_txt_count.to_i > 1
+      return "--ignore-force・--ignore-defaultの指定" if @options["ignore-force"] || @options["ignore-default"]
+
+      archive_path = Downloader.get_novel_data_dir_by_target(@novel_data["id"])
+      return "converter.rbの使用" if archive_path && File.exist?(File.join(archive_path, "converter.rb"))
+
+      nil
+    end
+
+    #
+    # 内蔵の EPUB 生成（lib/epub）で管理小説から EPUB を作る
+    #
+    # 出力先は AozoraEpub3 と同じく、変換したテキストファイルの拡張子を差し替えたパス。
+    # 失敗したら nil を返し、呼び出し側が AozoraEpub3 で作り直す
+    #
+    def convert_novel_to_epub_by_builtin(dc_subjects, no_cleanup_txt)
+      require "lib/epub/builder"
+      epub_path = @converted_txt_path.sub(/\.txt$/, @device&.kobo? ? @device.ebook_file_ext : ".epub")
+      $stdout2.puts "内蔵の生成でEPUBに変換しています（試験中）"
+      result = EpubBuilder::Builder.build_from_novel(@novel_data["id"], epub_path: epub_path, subjects: dc_subjects || [])
+      result[:warnings].uniq.each { |warning| $stdout2.puts warning }
+      if Narou.economy?("cleanup_temp") && !no_cleanup_txt
+        NovelConverter::OutputHelper.clean_up_temp_files([@converted_txt_path])
+      end
+      $stdout2.puts "#{File.basename(epub_path)} を出力しました"
+      $stdout2.puts "<bold><green>EPUBファイルを出力しました</green></bold>".termcolor
+      epub_path
+    rescue StandardError => e
+      $stdout2.error "内蔵の生成でEPUBを作れませんでした（#{e.class}: #{e.message}）。AozoraEpub3で作り直します"
+      nil
     end
 
     #

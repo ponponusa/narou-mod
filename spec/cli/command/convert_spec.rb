@@ -1,0 +1,99 @@
+# frozen_string_literal: true
+
+require "tmpdir"
+require "lib/cli/command/convert"
+require "lib/epub/builder"
+
+#
+# convert.ebook-engine=builtin で内蔵の EPUB 生成を使うか、AozoraEpub3 に戻すかの振り分け
+#
+RSpec.describe Command::Convert do
+  let(:command) { described_class.new }
+  let(:options) { command.instance_variable_get(:@options) }
+  let(:archive_dir) { Dir.mktmpdir("narou-convert-spec") }
+  let(:txt_path) { File.join(archive_dir, "[作者] 題名.txt") }
+  let(:output) do
+    StringIO.new.tap do |io|
+      def io.error(str) = puts("[ERROR] #{str}")
+    end
+  end
+
+  before do
+    @original_stdout2 = $stdout2
+    $stdout2 = output
+    command.instance_variable_set(:@converted_txt_path, txt_path)
+    command.instance_variable_set(:@converted_txt_count, 1)
+    command.instance_variable_set(:@novel_data, { "id" => 7, "tags" => %w(異世界 end) })
+    allow(Downloader).to receive(:get_novel_data_dir_by_target).with(7).and_return(archive_dir)
+    allow(Narou).to receive(:economy?).and_return(false)
+    allow(NovelConverter).to receive(:convert_txt_to_ebook_file).and_return("aozoraepub3.epub")
+    allow(EpubBuilder::Builder).to receive(:build_from_novel).and_return({ warnings: ["未対応の注記: 柱"] })
+  end
+
+  after do
+    $stdout2 = @original_stdout2
+    FileUtils.remove_entry(archive_dir)
+  end
+
+  def convert
+    command.send(:convert_txt_to_ebook_file)
+  end
+
+  it "設定がなければ AozoraEpub3 で作る" do
+    expect(convert).to eq "aozoraepub3.epub"
+    expect(EpubBuilder::Builder).not_to have_received(:build_from_novel)
+  end
+
+  context "convert.ebook-engine=builtin のとき" do
+    before { options["ebook-engine"] = "builtin" }
+
+    it "管理小説は内蔵の生成で、テキストファイルの拡張子を差し替えたパスに作る" do
+      expect(convert).to eq File.join(archive_dir, "[作者] 題名.epub")
+      expect(EpubBuilder::Builder).to have_received(:build_from_novel)
+        .with(7, epub_path: File.join(archive_dir, "[作者] 題名.epub"), subjects: [])
+      expect(NovelConverter).not_to have_received(:convert_txt_to_ebook_file)
+      expect(output.string).to include("未対応の注記: 柱", "EPUBファイルを出力しました")
+    end
+
+    it "dc:subject の設定があれば、除外タグを除いたタグを渡す" do
+      options["add-dc-subject-to-epub"] = true
+      options["dc-subject-exclude-tags"] = "404,end"
+      convert
+      expect(EpubBuilder::Builder).to have_received(:build_from_novel).with(7, hash_including(subjects: ["異世界"]))
+    end
+
+    it "Kobo 用は端末の拡張子で作る" do
+      command.device = double("device", kobo?: true, kindle?: false, ebook_file_ext: ".kepub.epub")
+      expect(convert).to eq File.join(archive_dir, "[作者] 題名.kepub.epub")
+    end
+
+    it "--no-epub なら EPUB を作らない" do
+      options["no-epub"] = true
+      convert
+      expect(EpubBuilder::Builder).not_to have_received(:build_from_novel)
+      expect(NovelConverter).to have_received(:convert_txt_to_ebook_file).with(txt_path, hash_including(no_epub: true))
+    end
+
+    {
+      "テキストファイルの変換" => -> { command.instance_variable_set(:@novel_data, nil) },
+      "横書きの設定" => -> { options["yokogaki"] = true },
+      "Kindle用の変換" => -> { command.device = double("device", kobo?: false, kindle?: true) },
+      "分割変換（slice_size）" => -> { command.instance_variable_set(:@converted_txt_count, 2) },
+      "--ignore-force・--ignore-defaultの指定" => -> { options["ignore-force"] = true },
+      "converter.rbの使用" => -> { File.write(File.join(archive_dir, "converter.rb"), "") },
+    }.each do |reason, arrange|
+      it "#{reason}は AozoraEpub3 に戻す" do
+        instance_exec(&arrange)
+        expect(convert).to eq "aozoraepub3.epub"
+        expect(EpubBuilder::Builder).not_to have_received(:build_from_novel)
+        expect(output.string).to include("#{reason}のため、AozoraEpub3でEPUBを作ります")
+      end
+    end
+
+    it "内蔵の生成が失敗したら AozoraEpub3 で作り直す" do
+      allow(EpubBuilder::Builder).to receive(:build_from_novel).and_raise(ArgumentError, "壊れた本文")
+      expect(convert).to eq "aozoraepub3.epub"
+      expect(output.string).to include("[ERROR] 内蔵の生成でEPUBを作れませんでした（ArgumentError: 壊れた本文）")
+    end
+  end
+end

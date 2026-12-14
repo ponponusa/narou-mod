@@ -23,9 +23,12 @@ module EpubBuilder
 
     attr_reader :items
 
-    def initialize(title:, author:, vertical: true, identifier: "urn:uuid:#{SecureRandom.uuid}", modified: Time.now.utc)
+    # subjects は dc:subject に書くタグ（旧経路の convert.add-dc-subject-to-epub と同じもの）
+    def initialize(title:, author:, vertical: true, identifier: "urn:uuid:#{SecureRandom.uuid}", modified: Time.now.utc,
+                   subjects: [])
       @title = title
       @author = author
+      @subjects = subjects.map { |s| s.to_s.strip }.reject(&:empty?)
       @vertical = vertical
       @identifier = identifier
       @modified = modified
@@ -115,6 +118,7 @@ module EpubBuilder
       end
       spine = @items.select(&:in_spine).map { |item| %(    <itemref idref="#{item.id}"/>) }
       direction = @vertical ? "rtl" : "ltr"
+      subjects = @subjects.map { |subject| "\n    <dc:subject>#{h(subject)}</dc:subject>" }.join
       <<~XML
         <?xml version="1.0" encoding="UTF-8"?>
         <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="ja">
@@ -122,7 +126,7 @@ module EpubBuilder
             <dc:identifier id="bookid">#{h(@identifier)}</dc:identifier>
             <dc:title>#{h(@title)}</dc:title>
             <dc:creator>#{h(@author)}</dc:creator>
-            <dc:language>ja</dc:language>
+            <dc:language>ja</dc:language>#{subjects}
             <meta property="dcterms:modified">#{@modified.utc.strftime("%Y-%m-%dT%H:%M:%SZ")}</meta>
           </metadata>
           <manifest>
