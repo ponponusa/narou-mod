@@ -132,6 +132,42 @@ describe EpubBuilder::Builder do
     end
   end
 
+  # dc:identifier と toc.ncx の dtb:uid を読む
+  def identifiers(epub)
+    Zip::File.open(epub) do |zip|
+      opf = Nokogiri::XML(zip.read("OEBPS/content.opf"), &:strict)
+      ncx = Nokogiri::XML(zip.read("OEBPS/toc.ncx"), &:strict)
+      [opf.at_xpath("//dc:identifier", "dc" => "http://purl.org/dc/elements/1.1/").text,
+       ncx.at_xpath("//n:meta[@name='dtb:uid']", "n" => "http://www.daisy.org/z3986/2005/ncx/")["content"]]
+    end
+  end
+
+  it "管理小説は何度変換しても同じ ID（目次の URL から作る）になる" do
+    Dir.mktmpdir("narou-epub-novel") do |dir|
+      setting = NovelSetting.create(EpubNovelFixture.write(dir), true, true)
+      ids = 2.times.map do |i|
+        epub = File.join(@out_dir, "identifier_#{i}.epub")
+        described_class.new.build(EpubBuilder::NovelSource.new(setting).convert, epub_path: epub)
+        identifiers(epub)
+      end
+      expected = EpubBuilder::Identifier.from_url("https://ncode.syosetu.com/n0000zz/")
+      expect(ids).to eq [[expected, expected], [expected, expected]]
+    end
+  end
+
+  it "テキストファイルは何度変換しても同じ ID（タイトルと作者から作る）になる" do
+    path = cases.first
+    name = File.join(File.basename(File.dirname(path)), File.basename(path))
+    ids = 2.times.map do |i|
+      epub = File.join(@out_dir, "identifier_text_#{i}.epub")
+      described_class.build_from_text_file(name, epub_path: epub)
+      identifiers(epub)
+    end
+    expect(ids.uniq.size).to eq 1
+    expect(ids.first.uniq.size).to eq 1
+    expect(ids.first.first).to match(/\Aurn:uuid:\h{8}-\h{4}-3\h{3}-[89ab]\h{3}-\h{12}\z/)
+  end
+
   it "タグを dc:subject として OPF に書く（空のタグは書かない）" do
     path = cases.first
     name = File.join(File.basename(File.dirname(path)), File.basename(path))
