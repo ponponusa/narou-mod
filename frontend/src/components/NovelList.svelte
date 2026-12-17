@@ -1710,9 +1710,9 @@
           <!-- アクティブフィルター表示 -->
           {#if filterText || selectedTag || selectedSite || selectedNovelType || selectedStatus || sortBy}
             <div class="mt-3 flex flex-wrap gap-2 items-center">
-              <span class="text-xs text-gray-600 dark:text-gray-400"
-                >フィルター:</span
-              >
+              <span class="text-xs text-gray-600 dark:text-gray-400">
+                フィルター:
+              </span>
               {#if filterText}
                 <span
                   class="px-2 py-1 text-xs bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded whitespace-nowrap"
@@ -1907,9 +1907,9 @@
                 disabled
                 class="w-4 h-4 rounded"
               />
-              <span class="text-sm text-gray-700 dark:text-gray-300"
-                >ID <span class="text-xs text-gray-500">（必須）</span></span
-              >
+              <span class="text-sm text-gray-700 dark:text-gray-300">
+                ID <span class="text-xs text-gray-500">（必須）</span>
+              </span>
             </label>
 
             <label
@@ -1925,9 +1925,9 @@
                   )}
                 class="w-4 h-4 rounded"
               />
-              <span class="text-sm text-gray-700 dark:text-gray-300"
-                >更新日</span
-              >
+              <span class="text-sm text-gray-700 dark:text-gray-300">
+                更新日
+              </span>
             </label>
 
             <label
@@ -1943,9 +1943,9 @@
                   )}
                 class="w-4 h-4 rounded"
               />
-              <span class="text-sm text-gray-700 dark:text-gray-300"
-                >最新話掲載日</span
-              >
+              <span class="text-sm text-gray-700 dark:text-gray-300">
+                最新話掲載日
+              </span>
             </label>
 
             <label
@@ -1961,9 +1961,9 @@
                   )}
                 class="w-4 h-4 rounded"
               />
-              <span class="text-sm text-gray-700 dark:text-gray-300"
-                >更新チェック日</span
-              >
+              <span class="text-sm text-gray-700 dark:text-gray-300">
+                更新チェック日
+              </span>
             </label>
 
             <label
@@ -1975,10 +1975,9 @@
                 disabled
                 class="w-4 h-4 rounded"
               />
-              <span class="text-sm text-gray-700 dark:text-gray-300"
-                >タイトル <span class="text-xs text-gray-500">（必須）</span
-                ></span
-              >
+              <span class="text-sm text-gray-700 dark:text-gray-300">
+                タイトル <span class="text-xs text-gray-500">（必須）</span>
+              </span>
             </label>
 
             <label
@@ -1990,9 +1989,9 @@
                 disabled
                 class="w-4 h-4 rounded"
               />
-              <span class="text-sm text-gray-700 dark:text-gray-300"
-                >著者 <span class="text-xs text-gray-500">（必須）</span></span
-              >
+              <span class="text-sm text-gray-700 dark:text-gray-300">
+                著者 <span class="text-xs text-gray-500">（必須）</span>
+              </span>
             </label>
 
             <label
@@ -2004,10 +2003,9 @@
                 disabled
                 class="w-4 h-4 rounded"
               />
-              <span class="text-sm text-gray-700 dark:text-gray-300"
-                >掲載サイト <span class="text-xs text-gray-500">（必須）</span
-                ></span
-              >
+              <span class="text-sm text-gray-700 dark:text-gray-300">
+                掲載サイト <span class="text-xs text-gray-500">（必須）</span>
+              </span>
             </label>
 
             <label
@@ -2023,9 +2021,9 @@
                   )}
                 class="w-4 h-4 rounded"
               />
-              <span class="text-sm text-gray-700 dark:text-gray-300"
-                >掲載種別</span
-              >
+              <span class="text-sm text-gray-700 dark:text-gray-300">
+                掲載種別
+              </span>
             </label>
 
             <label
@@ -2089,9 +2087,9 @@
                   )}
                 class="w-4 h-4 rounded"
               />
-              <span class="text-sm text-gray-700 dark:text-gray-300"
-                >文字数</span
-              >
+              <span class="text-sm text-gray-700 dark:text-gray-300">
+                文字数
+              </span>
             </label>
 
             <label
@@ -2107,9 +2105,9 @@
                   )}
                 class="w-4 h-4 rounded"
               />
-              <span class="text-sm text-gray-700 dark:text-gray-300"
-                >平均文字数</span
-              >
+              <span class="text-sm text-gray-700 dark:text-gray-300">
+                平均文字数
+              </span>
             </label>
           </div>
 
@@ -2181,9 +2179,9 @@
                       totalFiltered
                     )} 件を表示
                     {#if totalFiltered < totalCount}
-                      <span class="text-xs text-gray-500 dark:text-gray-400"
-                        >（{totalCount}件から絞り込み）</span
-                      >
+                      <span class="text-xs text-gray-500 dark:text-gray-400">
+                        （{totalCount}件から絞り込み）
+                      </span>
                     {/if}
                   {:else}
                     0 件
@@ -2193,8 +2191,9 @@
                   <label
                     for="pageSize-{position}"
                     class="text-sm text-gray-700 dark:text-gray-300"
-                    >表示件数:</label
                   >
+                    表示件数:
+                  </label>
                   <select
                     id="pageSize-{position}"
                     bind:value={pageSize}
@@ -2256,9 +2255,11 @@
                       1
                     </button>
                     {#if startPage > 1}
-                      <span class="px-2 py-1.5 text-gray-500 dark:text-gray-400"
-                        >…</span
+                      <span
+                        class="px-2 py-1.5 text-gray-500 dark:text-gray-400"
                       >
+                        …
+                      </span>
                     {/if}
                   {/if}
 
@@ -2275,9 +2276,11 @@
 
                   {#if endPage < totalPages - 1}
                     {#if endPage < totalPages - 2}
-                      <span class="px-2 py-1.5 text-gray-500 dark:text-gray-400"
-                        >…</span
+                      <span
+                        class="px-2 py-1.5 text-gray-500 dark:text-gray-400"
                       >
+                        …
+                      </span>
                     {/if}
                     <button
                       onclick={() => goToPage(totalPages - 1)}
@@ -2631,8 +2634,9 @@
                         {#if novel.frozen}
                           <span
                             class="text-xs bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 px-2 py-1 rounded whitespace-nowrap"
-                            >凍結</span
                           >
+                            凍結
+                          </span>
                         {/if}
                       </div>
                       {#if novel.promo_tags && novel.promo_tags.length > 0}
