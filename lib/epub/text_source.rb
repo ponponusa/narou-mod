@@ -16,7 +16,9 @@ module EpubBuilder
   #
   class TextSource
     # cover は表紙の画像のファイル名（小説のフォルダからの相対パス）。なければ nil
-    Result = Struct.new(:title, :author, :body, :unknown_chuki, :use_dakuten_font, :setting, :cover, keyword_init: true)
+    # toc_url は管理小説の目次の URL（EPUB の ID に使う）。テキストファイルでは nil
+    Result = Struct.new(:title, :author, :body, :unknown_chuki, :use_dakuten_font, :setting, :cover, :toc_url,
+                        keyword_init: true)
 
     def self.convert_file(path, ignore_force: true, ignore_default: true)
       archive_path = "#{File.dirname(path)}/"

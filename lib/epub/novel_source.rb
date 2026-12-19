@@ -61,7 +61,8 @@ module EpubBuilder
         unknown_chuki: @unknown.uniq,
         use_dakuten_font: @converter.use_dakuten_font,
         setting: @setting,
-        cover: NovelConverter::OutputHelper.get_cover_filename(@setting.archive_path)
+        cover: NovelConverter::OutputHelper.get_cover_filename(@setting.archive_path),
+        toc_url: toc["toc_url"].to_s
       )
     end
 

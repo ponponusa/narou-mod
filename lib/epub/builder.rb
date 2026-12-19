@@ -7,6 +7,7 @@ require "lib/epub/text_source"
 require "lib/epub/novel_source"
 require "lib/epub/xhtml_writer"
 require "lib/epub/package"
+require "lib/epub/identifier"
 require "lib/epub/image_store"
 require "lib/epub/plain_text"
 
@@ -30,7 +31,9 @@ module EpubBuilder
     end
 
     def build(source, epub_path:, text_path: nil, subjects: [])
-      package = Package.new(title: source.title, author: source.author, subjects: subjects)
+      # ID は作品ごとに固定する（変換のたびに変わると、端末が別の本として扱う）
+      package = Package.new(title: source.title, author: source.author, subjects: subjects,
+                            identifier: Identifier.for_source(source))
       images = ImageStore.new(package, source.setting.archive_path)
       writer = XhtmlWriter.new(images: images)
       pages = writer.write(source.body)
