@@ -202,6 +202,7 @@ module Command
       tagname_to_ids(argv)
       total_count = argv.length
       completed_count = 0
+      @source_filenames = argv.map(&:to_s).select { |target| File.file?(target) }
 
       $stdout2.puts "変換処理開始: #{total_count}件の小説を処理します"
 
@@ -301,6 +302,7 @@ module Command
       NovelConverter.convert_file(target, {
                encoding: @enc,
                output_filename: @output_filename,
+               source_filenames: @source_filenames,
                display_inspector: @options["inspect"],
                ignore_force: @options["ignore-force"],
                ignore_default: @options["ignore-default"],
