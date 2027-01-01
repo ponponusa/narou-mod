@@ -71,4 +71,24 @@ RSpec.describe Command::Convert, "-o" do
       end
     end
   end
+
+  context "小説と同じフォルダのテキストファイルを一緒に変換するとき" do
+    around { |example| Dir.mktmpdir { |dir| Dir.chdir(dir) { example.run } } }
+
+    before do
+      File.write("名前 (1).txt", "題名\n作者\n\n　本文。\n")
+      allow(NovelConverter).to receive(:convert_file).and_return(nil)
+    end
+
+    it "小説の変換にも変換元のテキストファイルを伝える" do
+      run("7", "名前 (1).txt", "-o", "名前.txt")
+      expect(NovelConverter).to have_received(:convert).with(anything, hash_including(source_filenames: ["名前 (1).txt"]))
+    end
+
+    it "前回の出力を片付けるときに、変換元のテキストファイルを消さない" do
+      allow(Narou).to receive(:get_ebook_file_paths).and_return([File.expand_path("名前 (1).txt")])
+      run("7", "名前 (1).txt", "-o", "別名.txt")
+      expect(File.exist?("名前 (1).txt")).to be true
+    end
+  end
 end
