@@ -160,6 +160,8 @@ module Narou
         'subtitle' => section['subtitle'],
         'element' => section['element']
       }
+      # 小章のない話は、これまでのキャッシュをそのまま使えるようハッシュを変えない
+      target['subchapter'] = section['subchapter'] unless section['subchapter'].to_s.empty?
       content = YAML.dump(target)
       "sha256:#{Digest::SHA256.hexdigest(content)}"
     end
