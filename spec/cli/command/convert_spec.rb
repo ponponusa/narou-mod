@@ -59,4 +59,16 @@ RSpec.describe Command::Convert, "-o" do
       end
     end
   end
+
+  it "連番を付けた名前がほかの変換元と同じなら、変換せずに元のテキストを残す" do
+    Dir.mktmpdir do |dir|
+      Dir.chdir(dir) do
+        source = "題名\n作者\n\n　2件目の本文。\n"
+        File.write("a.txt", "題名\n作者\n\n　1件目の本文。\n")
+        File.write("名前 (1).txt", source)
+        expect { run("a.txt", "名前 (1).txt", "-o", "名前.txt") }.to raise_error(ArgumentError, /変換元のテキストファイルと同じ/)
+        expect(File.read("名前 (1).txt", encoding: "UTF-8")).to eq source
+      end
+    end
+  end
 end

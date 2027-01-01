@@ -77,7 +77,7 @@ class NovelConverter
   def self.convert_file(filename, options = {})
     options = {
       # default parameters
-      encoding: nil, output_filename: nil, display_inspector: false,
+      encoding: nil, output_filename: nil, source_filenames: [filename], display_inspector: false,
       ignore_force: false, ignore_default: false
     }.merge(options)
     output_filename = options[:output_filename]
@@ -91,7 +91,9 @@ class NovelConverter
     setting.title = File.basename(filename)
     novel_converter = new(setting, output_filename, options[:display_inspector])
     # 出力先が変換元のテキストファイルと同じだと、元のテキストを失うので変換しない
-    if output_filename && File.identical?(filename, novel_converter.create_output_path(true, "", 1))
+    # （まとめて変換するときは、ほかの変換元とも比べる）
+    output_path = novel_converter.create_output_path(true, "", 1) if output_filename
+    if output_path && options[:source_filenames].any? { |source| File.identical?(source, output_path) }
       raise ArgumentError, "出力ファイル名が変換元のテキストファイルと同じです。-o には別の名前を指定して下さい"
     end
     text = File.open(filename, "r:BOM|UTF-8", &:read).gsub("\r", "")
