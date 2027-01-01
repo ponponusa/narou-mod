@@ -79,6 +79,9 @@ module Narou
           end
           # replace.txt パターンも含める
           result['replace_pattern'] = setting.replace_pattern if setting.respond_to?(:replace_pattern)
+          # 小説ごとの converter.rb も変換結果を変えるので含める
+          converter_path = File.join(setting.archive_path, 'converter.rb') if setting.respond_to?(:archive_path)
+          result['converter_rb'] = Digest::SHA256.file(converter_path).hexdigest if converter_path && File.exist?(converter_path)
           result
         end
       end
