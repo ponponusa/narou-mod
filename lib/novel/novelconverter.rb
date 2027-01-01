@@ -90,6 +90,10 @@ class NovelConverter
     setting.author = ""
     setting.title = File.basename(filename)
     novel_converter = new(setting, output_filename, options[:display_inspector])
+    # 出力先が変換元のテキストファイルと同じだと、元のテキストを失うので変換しない
+    if output_filename && File.identical?(filename, novel_converter.create_output_path(true, "", 1))
+      raise ArgumentError, "出力ファイル名が変換元のテキストファイルと同じです。-o には別の名前を指定して下さい"
+    end
     text = File.open(filename, "r:BOM|UTF-8", &:read).gsub("\r", "")
     if options[:encoding]
       text.force_encoding(options[:encoding]).encode!(Encoding::UTF_8)
