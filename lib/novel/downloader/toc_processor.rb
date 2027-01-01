@@ -223,6 +223,10 @@ SocketError => e
         if old["chapter"] != latest["chapter"]
           next true
         end
+        # 小章チェック（小章を保存していない古い toc.yaml とは比べない）
+        if old.key?("subchapter") && old["subchapter"].to_s != latest["subchapter"].to_s
+          next true
+        end
         # 前回ダウンロードしたはずの本文ファイルが存在するか
         section_file_name = "#{index} #{old["file_subtitle"]}.yaml"
         section_file_relative_path = File.join(SECTION_SAVE_DIR_NAME, section_file_name)
@@ -329,8 +333,8 @@ SocketError => e
         subtitles << {
           "index" => @setting["index"],
           "href" => @setting["href"],
-          "chapter" => @setting["chapter"].to_s,
-          "subchapter" => @setting["subchapter"].to_s,
+          "chapter" => slim_subtitle(@setting["chapter"].to_s),
+          "subchapter" => slim_subtitle(@setting["subchapter"].to_s),
           "subtitle" => slim_subtitle(@setting["subtitle"]),
           "file_subtitle" => title_to_filename(@setting["subtitle"]),
           "subdate" => subdate,

@@ -21,6 +21,17 @@ class Illustration
   def initialize(setting, inspector)
     @setting = setting
     @inspector = inspector
+    @failed_counts = Hash.new(0)
+  end
+
+  #
+  # 今のスレッドで取得できなかった挿絵の数
+  #
+  # 増えた話の変換結果は、次に取り直せるようキャッシュに残さない。
+  # スレッド並列の変換ではこのオブジェクトを共有するので、ほかの話の失敗が混ざらないよう分けて数える
+  #
+  def failed_count
+    @failed_counts[Thread.current]
   end
 
   def scanner(source, &block)
@@ -69,10 +80,18 @@ class Illustration
   rescue UnknownMIMEType => e
     @inspector.error("Illustration#download_image: #{url} は未対応の画像フォーマットです" +
                      "(content-type: #{e.message})")
+    # 画像でないものが返ったときは、一時的なエラーページかもしれない
+    count_failure unless e.message.start_with?("image/")
     nil
   rescue StandardError => e
+    count_failure
     @inspector.error("Illustration#download_image: #{url} を処理中に例外が発生しました(#{e})")
     nil
+  end
+
+  # 挿絵が無効なら変換結果に残らないので、取得の失敗を数えない
+  def count_failure
+    @failed_counts[Thread.current] += 1 if @setting.enable_illust
   end
 
   def search_image(basename)

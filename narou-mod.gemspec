@@ -79,7 +79,7 @@ Gem::Specification.new do |gem|
     "Rumia-Channel (fork from)",
     "ponponusa (mod maintainer)"
   ]
-  gem.email       = ["init0531.usa@gmail.com"]
+  gem.email       = ["ponpon.rabby@gmail.com"]
   gem.homepage    = "https://github.com/ponponusa/narou-mod"
   gem.summary     = "Narou.rb MOD ― 小説家になろうダウンローダ＆縦書用整形スクリプト"
   gem.description = "小説家になろうで公開されている小説を管理し電子書籍データへ変換します。"

@@ -158,24 +158,30 @@
                     href="https://github.com/whiteleaf7"
                     class="text-blue-600 dark:text-blue-400 hover:underline"
                     target="_blank"
-                    rel="noopener noreferrer">whiteleaf7</a
+                    rel="noopener noreferrer"
                   >
+                    whiteleaf7
+                  </a>
                 </p>
                 <p class="text-gray-600 dark:text-gray-400">
                   Forked from: <a
                     href="https://github.com/Rumia-Channel"
                     class="text-blue-600 dark:text-blue-400 hover:underline"
                     target="_blank"
-                    rel="noopener noreferrer">Rumia_Channel</a
+                    rel="noopener noreferrer"
                   >
+                    Rumia_Channel
+                  </a>
                 </p>
                 <p class="text-gray-600 dark:text-gray-400">
                   MOD: <a
                     href="https://github.com/ponponusa"
                     class="text-blue-600 dark:text-blue-400 hover:underline"
                     target="_blank"
-                    rel="noopener noreferrer">ponponusa</a
+                    rel="noopener noreferrer"
                   >
+                    ponponusa
+                  </a>
                 </p>
               </div>
               <div>

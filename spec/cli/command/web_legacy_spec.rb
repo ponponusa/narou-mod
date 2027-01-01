@@ -147,6 +147,22 @@ RSpec.describe Command::WebLegacy do
     end.not_to raise_error
   end
 
+  it "warns that the legacy UI will be removed in 4.0.0 in legacy mode" do
+    # boot は途中で $stdout を StreamingLogger に置き換えるので、元の出力先を保持しておく
+    output = StringIO.new
+    $stdout = output
+    command.execute(%w(--boot --no-browser --no-daemon --legacy))
+    expect(output.string).to include("narou-mod 4.0.0 で削除します")
+  end
+
+  it "does not show the removal warning without --legacy" do
+    # boot は途中で $stdout を StreamingLogger に置き換えるので、元の出力先を保持しておく
+    output = StringIO.new
+    $stdout = output
+    command.execute(%w(--boot --no-browser --no-daemon))
+    expect(output.string).not_to include("narou-mod 4.0.0 で削除します")
+  end
+
   it "ignores kill_threads when worker is undefined" do
     expect { command.send(:kill_threads) }.not_to raise_error
   end

@@ -202,13 +202,14 @@ module Command
       tagname_to_ids(argv)
       total_count = argv.length
       completed_count = 0
+      @source_filenames = argv.map(&:to_s).select { |target| File.file?(target) }
 
       $stdout2.puts "変換処理開始: #{total_count}件の小説を処理します"
 
       argv.each.with_index(1) do |target, index|
         $stdout2.puts "[#{index}/#{total_count}] 処理中: #{target}"
         Narou.lock(target) do
-          convert_novel_main(target, index)
+          convert_novel_main(target, index, total_count)
         end
         completed_count += 1
         $stdout2.puts "[#{index}/#{total_count}] 完了: #{target}"
@@ -228,15 +229,12 @@ module Command
       exit Narou::EXIT_INTERRUPT
     end
 
-    def convert_novel_main(target, index)
+    def convert_novel_main(target, index, total_count)
       @target = target
       @novel_data = nil
 
       Helper.print_horizontal_rule($stdout2) if index > 1
-      if @basename
-        @basename << " (#{index})" if argv.length > 1
-        @output_filename = @basename + @ext
-      end
+      @output_filename = numbered_output_filename(index, total_count) if @basename
 
       if File.file?(target.to_s)
         using_send_command = false
@@ -250,13 +248,17 @@ module Command
         end
         # remove output files for novel conversion
         NovelConverter.extensions_of_converted_files(@device).each do |ext|
-          ebook_paths = Narou.get_ebook_file_paths(target, ext)
+          ebook_paths = Narou.get_ebook_file_paths(target, ext).reject do |path|
+            # これから変換するテキストファイルは消さない
+            @source_filenames.any? { |source| File.identical?(source, path) }
+          end
           NovelConverter.clean_up_temp_files(ebook_paths)
         end
         # start novel conversion
         @argument_target_type = :novel
         res = NovelConverter.convert(target, {
                 output_filename: @output_filename,
+                source_filenames: @source_filenames,
                 display_inspector: @options["inspect"],
                 ignore_force: @options["ignore-force"],
                 ignore_default: @options["ignore-default"],
@@ -289,12 +291,21 @@ module Command
     end
 
     #
+    # -o で指定された出力ファイル名を返す。複数の小説を変換するときは連番を付ける
+    #
+    def numbered_output_filename(index, total_count)
+      suffix = total_count > 1 ? " (#{index})" : ""
+      "#{@basename}#{suffix}#{@ext}"
+    end
+
+    #
     # 直接指定されたテキストファイルを変換する
     #
     def convert_txt(target)
       NovelConverter.convert_file(target, {
                encoding: @enc,
                output_filename: @output_filename,
+               source_filenames: @source_filenames,
                display_inspector: @options["inspect"],
                ignore_force: @options["ignore-force"],
                ignore_default: @options["ignore-default"],

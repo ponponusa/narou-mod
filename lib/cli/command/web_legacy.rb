@@ -211,6 +211,8 @@ module Command
         $stdout.puts "サーバを止めるには Ctrl+C を入力"
         if @options["legacy"]
           $stdout.puts "(Legacy Haml UI モード)"
+          $stdout.puts "<bold><yellow>[非推奨] 旧 Haml UI（--legacy）は narou-mod 4.0.0 で削除します。" \
+                       "--legacy を付けずに起動する新しい UI へ移行してください。</yellow></bold>".termcolor
         else
           $stdout.puts "(New Astro UI モード)"
         end

@@ -193,8 +193,9 @@
         <div class="space-y-2 text-sm">
           <div class="flex items-center justify-between">
             <span class="text-gray-600 dark:text-gray-400">全体:</span>
-            <span class="{getStatusColor()} font-medium">{getStatusText()}</span
-            >
+            <span class="{getStatusColor()} font-medium">
+              {getStatusText()}
+            </span>
           </div>
 
           {#if serverStatus}
@@ -207,9 +208,9 @@
               >
                 {serverStatus.push_server.running ? "起動中" : "停止中"}
                 {#if serverStatus.push_server.port}
-                  <span class="text-xs text-gray-500"
-                    >(Port: {serverStatus.push_server.port})</span
-                  >
+                  <span class="text-xs text-gray-500">
+                    (Port: {serverStatus.push_server.port})
+                  </span>
                 {/if}
               </span>
             </div>
@@ -242,9 +243,9 @@
 
             <div class="flex items-center justify-between text-xs">
               <span class="text-gray-600 dark:text-gray-400">バージョン:</span>
-              <span class="text-gray-500"
-                >Narou {serverStatus.version.narou}</span
-              >
+              <span class="text-gray-500">
+                Narou {serverStatus.version.narou}
+              </span>
             </div>
           {/if}
         </div>

@@ -296,4 +296,26 @@ RSpec.describe "NovelConverter::TextProcessor use_dakuten_font aggregation" do
       expect(cache.stored_entries.first[:use_dakuten_font]).to be(false)
     end
   end
+
+  describe "挿絵を取得できなかった話" do
+    {
+      "逐次" => ->(c, subtitles, _dir) { c.subtitles_to_sections_sequential(subtitles, HTML.new) },
+      "スレッド並列" => ->(c, subtitles, _dir) { c.subtitles_to_sections_parallel(subtitles, HTML.new, use_processes: false) },
+      "チャンク並列" => ->(c, subtitles, dir) { c.subtitles_to_sections_parallel_chunked(subtitles, HTML.new, dir, nil, 1) },
+    }.each do |label, run|
+      it "#{label}の変換でキャッシュに残さない" do
+        cache = FakeCache.new({})
+        converter = TestNovelConverter.new(setting, nil, false, nil, stream_io: StringIO.new)
+        converter.test_cache = cache
+        converter.test_sections = { 1 => original_section, 2 => original_section }
+        # 1話目の変換中に1枚失敗し、2話目では失敗しない
+        allow(converter.instance_variable_get(:@illustration)).to receive(:failed_count).and_return(0, 1, 1, 1)
+
+        sections = instance_exec(converter, subtitles + [{ "index" => 2, "subtitle" => "第2話" }], Pathname.new(temp_dir), &run)
+
+        expect(sections.size).to eq(2)
+        expect(cache.stored_entries.map { |entry| entry[:index] }).to eq([2])
+      end
+    end
+  end
 end

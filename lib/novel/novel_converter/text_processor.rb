@@ -324,6 +324,7 @@ class NovelConverter
         # セクション固有の濁点検出のため、一時的にフラグをリセット
         prev_dakuten = thread_converter.use_dakuten_font
         thread_converter.use_dakuten_font = false
+        failed_illusts = @illustration.failed_count
         converted = thread_converter.convert_multi(batch_inputs)
 
         if batch_inputs[:chapter]
@@ -338,12 +339,15 @@ class NovelConverter
         section_has_dakuten = thread_converter.use_dakuten_font
         thread_converter.use_dakuten_font = prev_dakuten || section_has_dakuten
 
+        # 挿絵を取得できなかった話はキャッシュしない
+        cacheable = @illustration.failed_count == failed_illusts
+
         # プロセスベースの場合は即座にキャッシュに書き込み
-        if use_processes && thread_cache
+        if use_processes && thread_cache && cacheable
           thread_cache.merge_and_flush([{
             index: key, original: original_section, converted: section, use_dakuten_font: section_has_dakuten
           }])
-        elsif thread_cache
+        elsif thread_cache && cacheable
           # スレッドベースの場合はペンディングストアに追加
           thread_id = Thread.current.object_id
           cache_mutex.synchronize do
@@ -485,6 +489,7 @@ class NovelConverter
           # セクション固有の濁点検出のため、一時的にフラグをリセット
           prev_dakuten = chunk_converter.use_dakuten_font
           chunk_converter.use_dakuten_font = false
+          failed_illusts = @illustration.failed_count
           converted = chunk_converter.convert_multi(batch_inputs)
 
           if batch_inputs[:chapter]
@@ -499,11 +504,13 @@ class NovelConverter
           section_has_dakuten = chunk_converter.use_dakuten_font
           chunk_converter.use_dakuten_font = prev_dakuten || section_has_dakuten
 
-          # 書き込みは後でまとめて行う
-          pending_stores << {
-            index: key, original: original_section, converted: section,
-            use_dakuten_font: section_has_dakuten
-          }
+          # 書き込みは後でまとめて行う（挿絵を取得できなかった話はキャッシュしない）
+          if @illustration.failed_count == failed_illusts
+            pending_stores << {
+              index: key, original: original_section, converted: section,
+              use_dakuten_font: section_has_dakuten
+            }
+          end
 
           chunk_sections << section
         end
@@ -608,6 +615,7 @@ class NovelConverter
         # セクション固有の濁点検出のため、一時的にフラグをリセット
         prev_dakuten = @converter.use_dakuten_font
         @converter.use_dakuten_font = false
+        failed_illusts = @illustration.failed_count
         converted = @converter.convert_multi(batch_inputs)
         if batch_inputs[:chapter]
           section["chapter"] = converted[:chapter]
@@ -623,13 +631,15 @@ class NovelConverter
         section_has_dakuten = @converter.use_dakuten_font
         @converter.use_dakuten_font = prev_dakuten || section_has_dakuten
 
-        # セクションキャッシュに保存
-        section_cache&.store(
-          index: key,
-          original_section: original_section,
-          converted_section: section,
-          use_dakuten_font: section_has_dakuten
-        )
+        # セクションキャッシュに保存（挿絵を取得できなかった話はキャッシュしない）
+        if @illustration.failed_count == failed_illusts
+          section_cache&.store(
+            index: key,
+            original_section: original_section,
+            converted_section: section,
+            use_dakuten_font: section_has_dakuten
+          )
+        end
 
         sections << section
       end

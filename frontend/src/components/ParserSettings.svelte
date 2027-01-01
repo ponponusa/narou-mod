@@ -236,11 +236,12 @@
                           {key}:
                           <code
                             class="text-xs bg-gray-100 dark:bg-gray-700 px-1 rounded"
-                            >{value.selector}</code
                           >
-                          <span class="text-xs text-gray-500"
-                            >({value.date})</span
-                          >
+                            {value.selector}
+                          </code>
+                          <span class="text-xs text-gray-500">
+                            ({value.date})
+                          </span>
                         </li>
                       {/each}
                     </ul>
