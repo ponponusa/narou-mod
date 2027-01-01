@@ -71,6 +71,32 @@ RSpec.describe SiteSetting do
         expect(setting["subtitle"]).to eq("第十二話")
         expect(setting["subupdate"]).to be_blank
       end
+
+      # 奇数行のリンクには episode-list__link--shaded が追加で付く (#159)
+      it "collects every row of a striped list without swallowing rows into the chapter" do
+        row = lambda do |index, shaded|
+          link_class = shaded ? "episode-list__link episode-list__link--shaded" : "episode-list__link"
+          <<~ROW
+            <li class="episode-list__item">
+              <a href="./#{index}.html" class="#{link_class}">
+                <span class="episode-list__mark"></span>
+                <span class="episode-list__title" >第#{index}話</span>
+                <time class="episode-list__date">2026/06/2#{index} 07:00</time>
+              </a>
+            </li>
+          ROW
+        end
+        chapter = ->(name) { %(<li class="episode-list__chapter">\n<div class="episode-list__chapter-title">#{name}</div>\n</li>\n) }
+        html = chapter["第一章"] + row[1, true] + row[2, false] + row[3, true] + chapter["第二章"] + row[4, false] + row[5, true]
+
+        downloader = Downloader.allocate
+        downloader.instance_variable_set(:@setting, setting)
+        subtitles = downloader.get_subtitles(html, nil)
+
+        expect(subtitles.map { |subtitle| subtitle.values_at("index", "chapter") }).to eq(
+          [["1", "第一章"], ["2", ""], ["3", ""], ["4", "第二章"], ["5", ""]]
+        )
+      end
     end
   end
 end
