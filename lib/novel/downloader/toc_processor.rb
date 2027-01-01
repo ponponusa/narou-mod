@@ -223,6 +223,10 @@ SocketError => e
         if old["chapter"] != latest["chapter"]
           next true
         end
+        # 小章チェック（小章を保存していない古い toc.yaml とは比べない）
+        if old.key?("subchapter") && old["subchapter"].to_s != latest["subchapter"].to_s
+          next true
+        end
         # 前回ダウンロードしたはずの本文ファイルが存在するか
         section_file_name = "#{index} #{old["file_subtitle"]}.yaml"
         section_file_relative_path = File.join(SECTION_SAVE_DIR_NAME, section_file_name)

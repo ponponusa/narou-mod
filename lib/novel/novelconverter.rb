@@ -40,6 +40,8 @@ class NovelConverter
   NOVEL_TEXT_TEMPLATE_NAME_FOR_IBUNKO = "ibunko_novel.txt"
 
   attr_reader :use_dakuten_font, :stream_io
+  # 出力で上書きしてはいけないテキストファイル
+  attr_writer :source_filenames
 
   def self.extensions_of_converted_files(device)
     exts = [".txt"]
@@ -57,12 +59,13 @@ class NovelConverter
   def self.convert(target, options = {})
     options = {
       # default paraeters
-      output_filename: nil, display_inspector: false,
+      output_filename: nil, source_filenames: [], display_inspector: false,
       ignore_force: false, ignore_default: false
     }.merge(options)
     setting = NovelSetting.load(target, options[:ignore_force], options[:ignore_default])
     if setting
       novel_converter = new(setting, options[:output_filename], options[:display_inspector])
+      novel_converter.source_filenames = options[:source_filenames] if options[:output_filename]
       return {
         converted_txt_paths: novel_converter.convert_main,
         use_dakuten_font: novel_converter.use_dakuten_font
@@ -90,11 +93,9 @@ class NovelConverter
     setting.author = ""
     setting.title = File.basename(filename)
     novel_converter = new(setting, output_filename, options[:display_inspector])
-    # 出力先が変換元のテキストファイルと同じだと、元のテキストを失うので変換しない
-    # （まとめて変換するときは、ほかの変換元とも比べる）
-    output_path = novel_converter.create_output_path(true, "", 1) if output_filename
-    if output_path && options[:source_filenames].any? { |source| File.identical?(source, output_path) }
-      raise ArgumentError, "出力ファイル名が変換元のテキストファイルと同じです。-o には別の名前を指定して下さい"
+    if output_filename
+      novel_converter.source_filenames = options[:source_filenames]
+      novel_converter.reject_overwriting_source([novel_converter.create_output_path(true, "", 1)])
     end
     text = File.open(filename, "r:BOM|UTF-8", &:read).gsub("\r", "")
     if options[:encoding]
@@ -151,6 +152,7 @@ class NovelConverter
     @inspector = Inspector.new(@setting)
     @illustration = Illustration.new(@setting, @inspector)
     @display_inspector = display_inspector
+    @source_filenames = []
     @use_dakuten_font = false
     @converter = create_converter
     @converter.output_text_dir = output_text_dir
@@ -203,11 +205,12 @@ class NovelConverter
     end
     inspect_novel(array_of_converted_text)
 
-    array_of_output_path = []
-    array_of_converted_text.each_with_index do |converted_text, i|
-      output_path = create_output_path(text, converted_text, i + 1)
+    array_of_output_path = array_of_converted_text.map.with_index(1) do |converted_text, i|
+      create_output_path(text, converted_text, i)
+    end
+    reject_overwriting_source(array_of_output_path)
+    array_of_output_path.zip(array_of_converted_text) do |output_path, converted_text|
       File.write(output_path, converted_text)
-      array_of_output_path.push(output_path)
     end
 
     display_footer
@@ -216,6 +219,15 @@ class NovelConverter
   ensure
     # 変換完了後にリソースを解放（ensureで確実に実行）
     cleanup
+  end
+
+  #
+  # 出力先が変換元のテキストファイルと同じだと、元のテキストを失うのでエラーにする
+  # （まとめて変換するときは、ほかの変換元とも比べる）
+  #
+  def reject_overwriting_source(output_paths)
+    return unless output_paths.any? { |path| @source_filenames.any? { |source| File.identical?(source, path) } }
+    raise ArgumentError, "出力ファイル名が変換元のテキストファイルと同じです。-o には別の名前を指定して下さい"
   end
 
   def initialize_event
