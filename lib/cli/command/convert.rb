@@ -208,7 +208,7 @@ module Command
       argv.each.with_index(1) do |target, index|
         $stdout2.puts "[#{index}/#{total_count}] 処理中: #{target}"
         Narou.lock(target) do
-          convert_novel_main(target, index)
+          convert_novel_main(target, index, total_count)
         end
         completed_count += 1
         $stdout2.puts "[#{index}/#{total_count}] 完了: #{target}"
@@ -228,15 +228,12 @@ module Command
       exit Narou::EXIT_INTERRUPT
     end
 
-    def convert_novel_main(target, index)
+    def convert_novel_main(target, index, total_count)
       @target = target
       @novel_data = nil
 
       Helper.print_horizontal_rule($stdout2) if index > 1
-      if @basename
-        @basename << " (#{index})" if argv.length > 1
-        @output_filename = @basename + @ext
-      end
+      @output_filename = numbered_output_filename(index, total_count) if @basename
 
       if File.file?(target.to_s)
         using_send_command = false
@@ -286,6 +283,14 @@ module Command
       if @options["no-open"].! && Narou.web?.!
         Helper.open_directory(File.dirname(@converted_txt_path), "小説の保存フォルダを開きますか")
       end
+    end
+
+    #
+    # -o で指定された出力ファイル名を返す。複数の小説を変換するときは連番を付ける
+    #
+    def numbered_output_filename(index, total_count)
+      suffix = total_count > 1 ? " (#{index})" : ""
+      "#{@basename}#{suffix}#{@ext}"
     end
 
     #
