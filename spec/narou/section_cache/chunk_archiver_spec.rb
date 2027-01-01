@@ -67,6 +67,19 @@ RSpec.describe Narou::SectionCache::ChunkArchiver do
       expect(result[2].converted_section['element']['body']).to eq('テキスト2')
     end
 
+    it '同じ Time を共有するエントリ（短編の掲載日と改稿日）も展開できること' do
+      time = Time.at(1_796_000_000)
+      entry = Narou::SectionCache::CacheEntry.new(
+        source_hash: 'sha256:hash1',
+        converted_section: { 'subtitle' => '短編', 'subdate' => time, 'subupdate' => time }
+      )
+      archiver.archive(chunk_range: [1, 200], entries: { 1 => entry })
+
+      result = nil
+      expect { result = archiver.extract(chunk_range: [1, 200]) }.not_to output.to_stderr
+      expect(result[1].converted_section).to eq(entry.converted_section)
+    end
+
     context '存在しないアーカイブの場合' do
       it '空のハッシュを返すこと' do
         result = archiver.extract(chunk_range: [201, 400])

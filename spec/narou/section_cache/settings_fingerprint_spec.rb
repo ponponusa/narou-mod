@@ -2,6 +2,7 @@
 
 require 'spec_helper'
 require 'narou/section_cache/settings_fingerprint'
+require 'tmpdir'
 
 RSpec.describe Narou::SectionCache::SettingsFingerprint do
   describe '.compute' do
@@ -45,6 +46,23 @@ RSpec.describe Narou::SectionCache::SettingsFingerprint do
       hash2 = described_class.compute(setting)
 
       expect(hash1).not_to eq(hash2)
+    end
+  end
+
+  describe '.compute（小説ごとの converter.rb）' do
+    it 'converter.rb の中身が変わるとハッシュも変わること' do
+      Dir.mktmpdir do |dir|
+        setting = double('NovelSetting', settings: {}, archive_path: dir)
+        path = File.join(dir, 'converter.rb')
+
+        without_file = described_class.compute(setting)
+        File.write(path, "converter do\nend\n")
+        generated = described_class.compute(setting)
+        File.write(path, "converter do\n  def after(io, _type) = io\nend\n")
+        edited = described_class.compute(setting)
+
+        expect([without_file, generated, edited].uniq.size).to eq(3)
+      end
     end
   end
 
