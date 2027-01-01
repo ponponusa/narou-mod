@@ -18,9 +18,13 @@ class Illustration
 
   class UnknownMIMEType < StandardError; end
 
+  # 取得できなかった挿絵の数。増えた話の変換結果は、次に取り直せるようキャッシュに残さない
+  attr_reader :failed_count
+
   def initialize(setting, inspector)
     @setting = setting
     @inspector = inspector
+    @failed_count = 0
   end
 
   def scanner(source, &block)
@@ -71,6 +75,7 @@ class Illustration
                      "(content-type: #{e.message})")
     nil
   rescue StandardError => e
+    @failed_count += 1
     @inspector.error("Illustration#download_image: #{url} を処理中に例外が発生しました(#{e})")
     nil
   end
