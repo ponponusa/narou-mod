@@ -97,6 +97,39 @@ RSpec.describe SiteSetting do
           [["1", "第一章"], ["2", ""], ["3", ""], ["4", "第二章"], ["5", ""]]
         )
       end
+
+      it "accepts additional classes on every element of a row" do
+        html = <<~HTML
+          <li class="episode-list__chapter"><div class="episode-list__chapter-title">第一章</div></li>
+          <li class="episode-list__item episode-list__item--a">
+            <a href="./1.html" class="episode-list__link episode-list__link--a">
+              <span class="episode-list__mark episode-list__mark--a"></span>
+              <span class="episode-list__title episode-list__title--a" >第1話</span>
+              <time class="episode-list__date episode-list__date--a">2026/06/21 07:00</time>
+            </a>
+          </li>
+        HTML
+        downloader = Downloader.allocate
+        downloader.instance_variable_set(:@setting, setting)
+
+        expect(downloader.get_subtitles(html, nil).map { |subtitle| subtitle.values_at("index", "chapter", "subtitle", "subdate") }).to eq(
+          [["1", "第一章", "第1話", "2026/06/21 07:00"]]
+        )
+      end
+
+      it "removes ruby tags from chapter titles as it does from subtitles" do
+        ruby = "<ruby>草原<rp>(</rp><rt>そうげん</rt><rp>)</rp></ruby>"
+        html = <<~HTML
+          <li class="episode-list__chapter"><div class="episode-list__chapter-title">#{ruby}編</div></li>
+          <li class="episode-list__item"><a href="./1.html" class="episode-list__link">
+          <span class="episode-list__mark"></span><span class="episode-list__title" >#{ruby}の朝</span>
+          <time class="episode-list__date">2026/06/21 07:00</time></a></li>
+        HTML
+        downloader = Downloader.allocate
+        downloader.instance_variable_set(:@setting, setting)
+
+        expect(downloader.get_subtitles(html, nil).first.values_at("chapter", "subtitle")).to eq(["草原(そうげん)編", "草原(そうげん)の朝"])
+      end
     end
   end
 end
