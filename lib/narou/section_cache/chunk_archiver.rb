@@ -91,7 +91,7 @@ module Narou
 
         compressed = File.binread(filepath)
         yaml_content = decompress(compressed, filepath)
-        data = YAML.safe_load(yaml_content, permitted_classes: [Time])
+        data = YAML.safe_load(yaml_content, permitted_classes: [Time], aliases: true)
 
         data['entries'].transform_keys(&:to_i).transform_values do |hash|
           CacheEntry.from_h(hash)
