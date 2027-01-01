@@ -53,6 +53,15 @@ RSpec.describe Narou::SectionCache do
       expect(hash).to start_with('sha256:')
     end
 
+    it '小章名が変わったら異なるハッシュを返し、小章がない話のハッシュは変えないこと' do
+      section = { 'chapter' => '第一章', 'subtitle' => '第一話', 'element' => { 'body' => '本文' } }
+
+      expect(cache.compute_source_hash(section.merge('subchapter' => '前編'))).not_to eq(
+        cache.compute_source_hash(section.merge('subchapter' => '後編'))
+      )
+      expect(cache.compute_source_hash(section.merge('subchapter' => ''))).to eq(cache.compute_source_hash(section))
+    end
+
     it '同一セクションは同一ハッシュを返すこと' do
       section = { 'subtitle' => '第一話', 'element' => { 'body' => '本文' } }
 

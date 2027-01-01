@@ -202,6 +202,7 @@ module Command
       tagname_to_ids(argv)
       total_count = argv.length
       completed_count = 0
+      @source_filenames = argv.map(&:to_s).select { |target| File.file?(target) }
 
       $stdout2.puts "変換処理開始: #{total_count}件の小説を処理します"
 
@@ -247,13 +248,17 @@ module Command
         end
         # remove output files for novel conversion
         NovelConverter.extensions_of_converted_files(@device).each do |ext|
-          ebook_paths = Narou.get_ebook_file_paths(target, ext)
+          ebook_paths = Narou.get_ebook_file_paths(target, ext).reject do |path|
+            # これから変換するテキストファイルは消さない
+            @source_filenames.any? { |source| File.identical?(source, path) }
+          end
           NovelConverter.clean_up_temp_files(ebook_paths)
         end
         # start novel conversion
         @argument_target_type = :novel
         res = NovelConverter.convert(target, {
                 output_filename: @output_filename,
+                source_filenames: @source_filenames,
                 display_inspector: @options["inspect"],
                 ignore_force: @options["ignore-force"],
                 ignore_default: @options["ignore-default"],
@@ -301,6 +306,7 @@ module Command
       NovelConverter.convert_file(target, {
                encoding: @enc,
                output_filename: @output_filename,
+               source_filenames: @source_filenames,
                display_inspector: @options["inspect"],
                ignore_force: @options["ignore-force"],
                ignore_default: @options["ignore-default"],
