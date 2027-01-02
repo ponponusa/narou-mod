@@ -6,7 +6,7 @@ This file is the source of truth for repository-wide policy. Keep provider-speci
 ## Repository Snapshot
 
 - Detected languages: Ruby, Markdown, TypeScript, JavaScript, Python
-- Approximate tracked context files scanned: 609
+- Approximate tracked context files scanned: 610
 
 ## Detected Manifests
 
@@ -74,6 +74,7 @@ Run these from the repository root:
 - `bundle install`: install Ruby dependencies.
 - `bundle exec rspec spec/<dir>/<name>_spec.rb[:line]`: focused RSpec run; `bundle exec rspec` or `bundle exec rake` runs the whole suite.
 - `bundle exec rubocop [files]`: the only bundled linter. A whole-repository run takes seconds, so compare offense counts before and after a change. CI does not run it. `reek`, `haml-lint`, and `scss-lint` are not in the bundle; run them only if they are installed globally, and say so when you skip them.
+- `subaco check [rspec|rubocop]`: when both `subaco` and `hive` are on `PATH`, prefer this for the final whole-repository check. It runs the checks in `subaco.toml` with stdin closed, returns each failure's location and reason, and records the result for `hive why <file>`. Its RuboCop check skips the cops that already have offenses, so still run RuboCop on the files you changed. When either tool is missing, run `bundle exec rspec </dev/null` and `bundle exec rubocop` instead; do not install them unasked.
 - `bundle exec ruby narou.rb web`: start the Web UI/API from the checkout. It runs in the foreground until Ctrl+C, so start it as a background command. It also starts the Astro dev server on 4321 unless `--no-frontend` is given, and opens a browser only with `--open-browser`. The REST port is `server-port` from the global settings (random on first run; `-p` overrides it), and each start rewrites `frontend/.env` and `frontend/public/backend-port.json`.
 - `bundle exec ruby narou.rb download <novel_id>`: a live network download into the checkout's data directory; use it only when current site behavior is part of the task.
 - `./scripts/process_control.sh --list`, or `.\scripts\process_control.ps1 -List` on Windows (without a switch it only prints help): inspect the integrated local processes read-only. `--restart`/`-Restart` and `--kill`/`-Kill` stop every matching local narou/Astro process. They prompt for confirmation unless `--force`/`-Force` is given, and in a non-interactive shell the prompt gets no input and the script exits 1 without doing anything. When no matching process is running there is no prompt: `--kill` exits 0, and `--restart` starts the backend (writing `backend.log`) and the Astro dev server right away. Run them only when the user asked for that side effect, and then pass `--force`.

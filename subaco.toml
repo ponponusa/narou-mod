@@ -1,0 +1,14 @@
+# `subaco check` で実行する検査（任意の開発用ツール: https://github.com/subaco-dev/subaco）。
+# 入れていなくても開発はできる。CI とアプリの動作には使わない。
+
+[checks.rspec]
+run = ["bundle", "exec", "rspec"]
+timeout = 600 # 新しいコミットの直後は、フロントエンドのビルドが先に走ることがある
+
+# 既存の指摘が残る cop は除き、新しい指摘だけで失敗するようにする。直したら --except から外す。
+[checks.rubocop]
+run = [
+  "bundle", "exec", "rubocop", "--except",
+  "Layout/DefEndAlignment,Layout/ExtraSpacing,Layout/IndentationWidth,Layout/MultilineMethodCallIndentation,Lint/MisplacedMagicComment,Metrics/AbcSize,Metrics/MethodLength,Metrics/PerceivedComplexity,Style/DirectiveScope,Style/OneClassPerFile",
+]
+timeout = 600
